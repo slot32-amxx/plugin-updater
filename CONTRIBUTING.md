@@ -43,8 +43,8 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 `slot32.inc` is compiled into the plugin, servers do not need it. Its version is pinned in `ci/versions.sh`.
 
-- Use it for chat messages and the tag cvar.
-- Call `s32_start_ad()` in `plugin_init`. All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
+- Call `s32_init()` once in `plugin_init`, before `AutoExecConfig()`. Print to the chat with `s32_print()`. Use nothing else from the file, the rest is internal.
+- All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
 - State the oldest suitable version with `#if S32_VERSION < 10000` and `#error`.
 - A function moves there only with two named users: one plugin that already has it and another one that is planned. No wrappers around what AMX Mod X or ReAPI already does, no new dependencies.
 - Never edit the downloaded copy, change it in its own repository.
@@ -61,7 +61,7 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 - Every message goes through the language file, printed with `%l`.
 - Chat messages look the same in all plugins: `^1[^4PluginName^1] ^3Message`. The brackets have the default chat color, the plugin name is green, the message has the color of the player's team.
-- Print with `s32_print`, create the tag cvar with `s32_create_tag_cvar`.
+- Print with `s32_print`.
 - The plugin name in the tag is a cvar. The brackets and colors are added by the code, so language files contain only text.
 - `[en]` has every message, the other languages are translated from it with the same format specifiers. All languages AMX Mod X ships with are complete before a release.
 - New languages are welcome, an unfinished one too: AMX Mod X shows the server language or English instead of a missing text. Leave a missing key out, do not copy the English text.
@@ -94,6 +94,8 @@ Every pull request goes through the same steps as a release:
 2. **Test.** The release files are started on a real ReHLDS server with 1.9 and 1.10, on Linux and Windows. `tests/myplugin_test.sma` runs the commands on behalf of bots and checks the result.
 
 Add a check for every fixed bug and call every native and forward at least once. A version or a system is supported only if all of this passes on it.
+
+Before a release `tests/MODES.md` lists the game modes and states: bomb, hostage and VIP maps, maps without a goal, both teams, spectators, dead players, round restarts, team and map changes, a full server. For each of them it says whether the feature has to work there, what happens, and whether bots or a person checked it.
 
 Bots do not receive chat, sounds, menus, HUD or console messages. Check them with the game client on both versions of AMX Mod X before a release and in every pull request that changes them. Write down in the pull request what was checked, on which version, and what was not.
 

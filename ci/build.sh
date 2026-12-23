@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Compiles the plugin into build/plugins and the test plugins into build/tests
+# Compiles the plugin into build/plugins and the test plugins into build/tests. A library has no plugin
 set -euo pipefail
+shopt -s nullglob
 cd "$(dirname "$0")/.."
 root=$PWD
 scripting=$root/.deps/amxx/addons/amxmodx/scripting
@@ -20,7 +21,7 @@ compile() { # source, output file, more options of the compiler...
 	fi
 }
 
-rm -rf build/plugins build/tests
+rm -rf build/plugins build/tests && mkdir -p build/plugins build/tests
 chmod +x "$scripting/amxxpc"
 for source in "$root"/addons/amxmodx/scripting/*.sma; do
 	compile "$source" "$root/build/plugins/$(basename "$source" .sma).amxx"

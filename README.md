@@ -83,7 +83,7 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 - A version with a new first number needs manual steps, so it is only reported.
 - A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
 - PluginUpdater installs its own updates only by the command. If its new version does not start, copy the old files back by hand.
-- Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`. All actions are written to the AMX Mod X log. With `debug` after the name in `plugins.ini` it also gets the details of every check.
+- Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`.
 
 Files are downloaded only from [github.com/slot32-amxx](https://github.com/slot32-amxx), the address cannot be changed. No information about the server is collected.
 
@@ -96,6 +96,8 @@ All Slot32 plugins on the server share the file `addons/amxmodx/configs/slot32.i
 | `console_ad` | `1` | A line with a link to the project in the console of the players, `0` to turn it off |
 | `console_ad_interval` | `5` | Minutes between these lines |
 
+Important events are written to the usual log of AMX Mod X. To see more details while looking for a mistake, add the word `debug` after `plugin_updater.amxx` in `plugins.ini`.
+
 ## Translations
 
 All messages are in `addons/amxmodx/data/lang/plugin_updater.txt`. Corrections and new languages are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
@@ -103,8 +105,6 @@ All messages are in `addons/amxmodx/data/lang/plugin_updater.txt`. Corrections a
 ## Building
 
 Builds, tests and releases are automated, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-`slot32.inc` in `addons/amxmodx/scripting/include` is a temporary copy of a draft. It will be replaced with a pinned release of `slot32-inc` before the first release of this plugin.
 
 ## License
 
