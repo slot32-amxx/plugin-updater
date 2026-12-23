@@ -73,7 +73,7 @@ class Server:
         (self.amxx / "configs/modules.ini").write_text("fakemeta\n")
         shutil.copy2(ROOT / "addons/amxmodx/data/lang/plugin_updater.txt", self.amxx / "data/lang")
         self.install("driver", args.tests / "driver.amxx")
-        self.install("plugin_updater", args.tests / "plugin_updater.amxx")
+        self.install("plugin_updater", args.tests / "plugin_updater_local.amxx")
 
     def install(self, name, source, lang=None):
         shutil.copy2(source, self.amxx / f"plugins/{name}.amxx")
@@ -440,7 +440,7 @@ def updates_itself_only_by_command(s):
     source = (ROOT / "addons/amxmodx/scripting/plugin_updater.sma").read_text("utf-8")
     version = re.search(r'^new const PLUGIN_VERSION\[\] = "([^"+]+)', source, re.M)[1]
     following = version.rpartition(".")[0] + ".999"
-    build = s.args.tests / "plugin_updater_next.amxx"
+    build = s.args.tests / "plugin_updater_local_next.amxx"
     lang = ROOT / "addons/amxmodx/data/lang/plugin_updater.txt"
     s.release("plugin_updater", following, build, files=("amxx",))
     s.config(pu_auto_install=1)

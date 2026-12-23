@@ -11,7 +11,7 @@ esac
 compile_tests() {
 	local source=$root/addons/amxmodx/scripting tests=$root/build/tests next=$root/build/next
 	compile "$root/tests/driver.sma" "$tests/driver.amxx"
-	compile "$root/tests/plugin_updater_local.sma" "$tests/plugin_updater.amxx" "-i$source"
+	compile "$root/tests/plugin_updater_local.sma" "$tests/plugin_updater_local.amxx" "-i$source"
 
 	compile_sample 1.0.0 SAMPLE_VERSION=100
 	compile_sample 1.1.0 SAMPLE_VERSION=110
@@ -23,7 +23,7 @@ compile_tests() {
 	# The next version of the updater itself
 	rm -rf "$next" && mkdir -p "$next"
 	sed -E 's/^(new const PLUGIN_VERSION\[\] = "[0-9]+\.[0-9]+)\.[^"]*"/\1.999"/' "$source/plugin_updater.sma" > "$next/plugin_updater.sma"
-	compile "$root/tests/plugin_updater_local.sma" "$tests/plugin_updater_next.amxx" "-i$next"
+	compile "$root/tests/plugin_updater_local.sma" "$tests/plugin_updater_local_next.amxx" "-i$next"
 }
 
 compile_sample() { # name, constants...
