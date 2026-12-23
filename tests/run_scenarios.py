@@ -430,7 +430,8 @@ def waits_for_the_map_with_the_plugin(s):
 
 @scenario
 def updates_itself_only_by_command(s):
-    version = subprocess.run(["bash", "ci/version.sh"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip().split("+")[0]
+    source = (ROOT / "addons/amxmodx/scripting/plugin_updater.sma").read_text("utf-8")
+    version = re.search(r'^new const PLUGIN_VERSION\[\] = "([^"+]+)', source, re.M)[1]
     following = version.rpartition(".")[0] + ".999"
     build = s.args.tests / "plugin_updater_next.amxx"
     lang = ROOT / "addons/amxmodx/data/lang/plugin_updater.txt"
