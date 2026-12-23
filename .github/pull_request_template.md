@@ -8,7 +8,6 @@
 
 | | AMX Mod X 1.9 | AMX Mod X 1.10 |
 | --- | --- | --- |
-| Tests with bots | | |
 | In the game | | |
 
 ## Not tested

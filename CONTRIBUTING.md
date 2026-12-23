@@ -82,9 +82,12 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 ## Tests
 
-Every pull request is built with AMX Mod X 1.9 and 1.10. The plugin is then started on a real ReHLDS server, where `tests/myplugin_test.sma` runs the commands on behalf of bots and checks the result. Add a check there for every fixed bug and call every native and forward at least once.
+Every pull request goes through the same steps as a release:
 
-The release file is built with 1.9, so it is also tested on 1.10. A version is supported only if all of this passes on it.
+1. **Build.** The release files are built with AMX Mod X 1.9. There is only one set of files, it works on 1.9 and 1.10, on Linux and Windows. A build with 1.10 checks that the source compiles there too.
+2. **Test.** The release files are started on a real ReHLDS server with 1.9 and 1.10, on Linux and Windows. `tests/myplugin_test.sma` runs the commands on behalf of bots and checks the result.
+
+Add a check for every fixed bug and call every native and forward at least once. A version or a system is supported only if all of this passes on it.
 
 Bots do not receive chat, sounds, menus, HUD or console messages. Check them with the game client on both versions of AMX Mod X before a release and in every pull request that changes them. Write down in the pull request what was checked, on which version, and what was not.
 
@@ -97,6 +100,8 @@ bash ci/build.sh
 bash ci/install_server.sh
 bash tests/run_server.sh
 ```
+
+On Windows the last two steps and `fetch.sh` work in Git Bash with `PLATFORM=windows`. The compiler scripts are for Linux.
 
 Versions and checksums of the tools are in `ci/versions.sh`.
 
