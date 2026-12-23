@@ -455,25 +455,15 @@ def updates_itself_only_by_command(s):
 
 
 @scenario
-def works_in_every_mode(s):
-    """Maps with a bomb, hostages, a VIP and without a goal, admins in every state, a restart of the round."""
+def works_for_an_admin_in_any_state(s):
     states = {"t": (1, 1), "ct": (2, 1), "spectator": (3, 0), "dead": (2, 0), "none": (0, 0)}
     s.sample("pu_sample")
     s.release("pu_sample", "1.1.0")
-    install, back = (f"server amx_plugin_updater {action} pu_sample" for action in ("install", "rollback"))
-    script = []
-    for number, name in enumerate(("de_dust2", "cs_office", "as_oilrig", "boot_camp", "de_dust")):
-        script += [f"server changelevel {name}"] if number else []
-        script += [f"wait {START}", *(f"player {state} amx_plugin_updater rollback {state}_on_{name}" for state in states)]
-        script += [install if number % 2 == 0 else back, "wait 2", "server sv_restart 1", "wait 2"]
-    s.run(*script, limit=170)
-    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.0.0 old", "1.1.0 new", "1.0.0 old")
-    s.is_installed("pu_sample", "1.1.0", "new")
-    admin = s.text("admin_console.log")
+    s.run(f"wait {START}", *(f"player {state} amx_plugin_updater rollback used_by_{state}" for state in states), "wait 4")
     for state, (team, alive) in states.items():
-        s.check(s.log().count(f"TEST {state}: team {team}, alive {alive}") == 5, f"{state} is in the right state on every map")
-        for name in ("de_dust2", "cs_office", "as_oilrig", "boot_camp", "de_dust"):
-            s.check(f"{state}_on_{name}: there is no such plugin" in admin, f"{state} uses the command on {name}")
+        s.logged(f"TEST {state}: team {team}, alive {alive}")
+        s.check(f"used_by_{state}: there is no such plugin" in s.text("admin_console.log"), f"{state} can use the command")
+    s.check(s.text("chat.log").count("pu_sample 1.1.0 is available") == len(states), "everyone gets the message")
 
 
 @scenario

@@ -87,16 +87,13 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 
 Files are downloaded only from [github.com/slot32-amxx](https://github.com/slot32-amxx), the address cannot be changed. No information about the server is collected.
 
+Important events are written to the usual log of AMX Mod X. To see more details while looking for a mistake, add the word `debug` after `plugin_updater.amxx` in `plugins.ini`.
+
 ## Shared settings
 
-All Slot32 plugins on the server share the file `addons/amxmodx/configs/slot32.ini`:
+What all Slot32 plugins on the server have in common is set up once, in `addons/amxmodx/configs/slot32.ini`. The settings are [described on the website](https://slot32-amxx.github.io/settings/).
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `console_ad` | `1` | A line with a link to the project in the console of the players, `0` to turn it off |
-| `console_ad_interval` | `5` | Minutes between these lines |
-
-Important events are written to the usual log of AMX Mod X. To see more details while looking for a mistake, add the word `debug` after `plugin_updater.amxx` in `plugins.ini`.
+One of them is a line with a link to the project in the console of the players, `console_ad = 0` turns it off.
 
 ## Translations
 
