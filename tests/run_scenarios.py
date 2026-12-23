@@ -120,8 +120,9 @@ class Server:
         options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 16 +map de_dust2"
         log = self.path / f"output{self.runs}.txt"
         # On Windows the text goes to the console window, but the engine writes it to this file too
-        console = self.path / "qconsole.log"
-        console.unlink(missing_ok=True)
+        consoles = [self.path / "qconsole.log", self.game / "qconsole.log"]
+        for console in consoles:
+            console.unlink(missing_ok=True)
         self.runs += 1
         if WINDOWS:
             info = subprocess.STARTUPINFO()
@@ -144,7 +145,7 @@ class Server:
                 self.check(killed, "the server stops by itself")
                 break
             time.sleep(0.1)
-        self.console += (console if console.exists() else log).read_text("utf-8", "replace")
+        self.console += "".join(p.read_text("utf-8", "replace") for p in (log, *consoles) if p.exists())
 
     # Results
 
