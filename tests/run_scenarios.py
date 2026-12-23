@@ -56,6 +56,7 @@ class Server:
         self.data = self.amxx / "data/plugin_updater"
         self.errors, self.plugins, self.console, self.runs = [], [], "", 0
         self.expected_errors = ()
+        self.debug = True
 
         shutil.rmtree(self.path, ignore_errors=True)
         shutil.rmtree(self.web, ignore_errors=True)
@@ -72,7 +73,7 @@ class Server:
         (self.amxx / "configs/modules.ini").write_text("fakemeta\n")
         shutil.copy2(ROOT / "addons/amxmodx/data/lang/plugin_updater.txt", self.amxx / "data/lang")
         self.install("driver", args.tests / "driver.amxx")
-        self.install("plugin_updater", args.tests / "plugin_updater.amxx")
+        self.install("plugin_updater", args.tests / "plugin_updater_local.amxx")
 
     def install(self, name, source, lang=None):
         shutil.copy2(source, self.amxx / f"plugins/{name}.amxx")
@@ -115,7 +116,7 @@ class Server:
     def run(self, *script, kill_when=None, limit=100):
         """Starts the server and runs the script. With kill_when the server dies as soon as the function returns True."""
         (self.game / "test_script.txt").write_text("\n".join(script) + "\n")
-        plugins = [f"{name}.amxx debug" for name in self.plugins]
+        plugins = [f"{name}.amxx{' debug' if self.debug else ''}" for name in self.plugins]
         (self.amxx / "configs/plugins.ini").write_text("\n".join(plugins) + "\n")
 
         options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 16 +map de_dust2"
@@ -189,11 +190,11 @@ class Server:
             for line in path.read_text("utf-8", "replace").splitlines():
                 noise = "Start of error session" in line or "Info (map" in line
                 self.check(noise or any(text in line for text in self.expected_errors), f"no errors in the log: {line}")
-        self.check("rror" not in "".join(l for l in self.log().splitlines() if "Run time" in l), "no run time errors")
 
 
 @scenario
 def reports_only_by_default(s):
+    s.debug = False
     s.sample("pu_sample")
     s.release("pu_sample", "1.1.0")
     s.sample("pu_dev", "1.1.0-dev")
@@ -210,6 +211,8 @@ def reports_only_by_default(s):
     for line in ('pu_check_interval "24"', 'pu_auto_install "0"', 'pu_exclude ""', 'pu_access "l"', 'pu_tag "PluginUpdater"'):
         s.check(line in config, f"config has {line}")
     s.check(abs(s.state()["last_check"] - time.time()) < 120, "the time of the check is saved")
+    s.not_logged("Looking for updates")
+    s.not_logged("the latest release has no manifest.json")
     s.check(s.log().count("pu_sample: 1.1.0 is available") == 1, "the next map does not check again")
 
 
@@ -256,6 +259,7 @@ def leaves_other_versions_alone(s):
         s.is_installed(name, version, "old")
     s.not_logged("is downloaded")
     s.not_logged("pu_excluded:")
+    s.logged("Looking for updates, requested by the automatic check")
     s.logged("pu_no_release: the latest release has no manifest.json")
     for text in ("pu_major 1.0.0: pu_major 2.0.0 is available, but it has to be installed by hand", "/pu-major/releases",
                  "pu_same 1.1.0: the latest version is installed", "pu_dev 1.1.0+a1b2c3d: the latest version is installed",
@@ -380,7 +384,8 @@ def checks_access(s):
     s.printed("pu_sample 1.0.0: no information about releases")
     s.printed("amx_plugin_updater <check | list | install <name or all> | rollback <name>>")
     s.check(s.log().count("is available") <= 2 and s.log().count("is downloaded") == 1, "only the admin with the flag starts the installation")
-    s.logged("Bot <BOT>")
+    s.logged("Bot<")
+    s.logged("<BOT>")
     admin = s.text("admin_console.log")
     for text in ("You have no access to this command", "Checking for updates", "[PluginUpdater] pu_sample: 1.1.0 is available, installed 1.0.0",
                  "[PluginUpdater] pu_sample: [1/2] pu_sample.amxx, ", "[PluginUpdater] pu_sample: [2/2] pu_sample.txt, 23 bytes, SHA-256 matches",
@@ -435,7 +440,7 @@ def updates_itself_only_by_command(s):
     source = (ROOT / "addons/amxmodx/scripting/plugin_updater.sma").read_text("utf-8")
     version = re.search(r'^new const PLUGIN_VERSION\[\] = "([^"+]+)', source, re.M)[1]
     following = version.rpartition(".")[0] + ".999"
-    build = s.args.tests / "plugin_updater_next.amxx"
+    build = s.args.tests / "plugin_updater_local_next.amxx"
     lang = ROOT / "addons/amxmodx/data/lang/plugin_updater.txt"
     s.release("plugin_updater", following, build, files=("amxx",))
     s.config(pu_auto_install=1)

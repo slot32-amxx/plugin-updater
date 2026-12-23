@@ -77,7 +77,7 @@ stock s32_print(const id, const szFormat[], any:...)
 }
 
 // Plugins built with different versions of this file share the settings file and the localinfo key.
-// Never change the names of the file, its keys or the localinfo key.
+// Never change the name of the file, of the settings or of the key.
 
 #define S32_AD_TEXT "[Slot32] Plugins for Counter-Strike 1.6 servers: https://slot32-amxx.github.io"
 #define S32_AD_LOCALINFO "_s32_ad_time"
@@ -87,24 +87,23 @@ stock s32_print(const id, const szFormat[], any:...)
 	#define S32_AD_MINUTE 60.0
 #endif
 
-stock Float:g_flS32AdInterval;
+stock bool:g_bS32SettingsRead;
+stock bool:g_bS32Ad = true;
+stock Float:g_flS32AdInterval = 5.0;
 
 /**
  * Starts the console message with a link to the project. Call it once in plugin_init().
  * All plugins of the line on a server share one message, whichever timer fires first prints it.
- * Server owners change it in configs/slot32.ini. These are not cvars: a cvar gets into
- * the generated config of the plugin that happens to be loaded first.
+ * Server owners change it in configs/slot32.ini.
  */
 stock s32_start_ad()
 {
-	new Float:flMinutes = 5.0;
-
 	// The game time starts from zero on every map
 	set_localinfo(S32_AD_LOCALINFO, "");
+	s32_read_settings();
 
-	if (s32_read_ad_settings(flMinutes))
+	if (g_bS32Ad)
 	{
-		g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
 		set_task(g_flS32AdInterval, "s32_ad_task", .flags = "b");
 	}
 }
@@ -138,40 +137,30 @@ public s32_ad_task()
 #endif
 }
 
-// Returns false if the message is turned off. Creates the file with the defaults if there is none
-stock bool:s32_read_ad_settings(&Float:flMinutes)
+// These settings are not cvars: a cvar gets into the generated config of the plugin that happens to be loaded first
+stock s32_read_settings()
 {
-	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[16];
-	new bool:bEnabled = true;
+	if (g_bS32SettingsRead)
+	{
+		return;
+	}
 
+	g_bS32SettingsRead = true;
+
+	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[16];
 	get_localinfo("amxx_configsdir", szPath, charsmax(szPath));
 	add(szPath, charsmax(szPath), "/slot32.ini");
 
+	new Float:flMinutes = 5.0;
+
 	if (!file_exists(szPath))
 	{
-		new iFile = fopen(szPath, "wt");
-
-		if (iFile)
-		{
-			fputs(iFile, "; Settings shared by all Slot32 plugins. Changes take effect after a map change.^n^n");
-			fputs(iFile, "; Message with a link to the project in the console of the players: 1 to show, 0 to turn off^n");
-			fputs(iFile, "console_ad = 1^n^n");
-			fputs(iFile, "; Minutes between the messages, at least 1^n");
-			fputs(iFile, "console_ad_interval = 5^n");
-			fclose(iFile);
-		}
-
-		return bEnabled;
+		s32_create_settings(szPath);
 	}
 
 	new iFile = fopen(szPath, "rt");
 
-	if (!iFile)
-	{
-		return bEnabled;
-	}
-
-	while (fgets(iFile, szLine, charsmax(szLine)))
+	while (iFile && fgets(iFile, szLine, charsmax(szLine)))
 	{
 		trim(szLine);
 
@@ -184,7 +173,7 @@ stock bool:s32_read_ad_settings(&Float:flMinutes)
 
 		if (equal(szKey, "console_ad"))
 		{
-			bEnabled = str_to_num(szValue) != 0;
+			g_bS32Ad = str_to_num(szValue) != 0;
 		}
 		else if (equal(szKey, "console_ad_interval"))
 		{
@@ -192,6 +181,27 @@ stock bool:s32_read_ad_settings(&Float:flMinutes)
 		}
 	}
 
+	if (iFile)
+	{
+		fclose(iFile);
+	}
+
+	g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
+}
+
+stock s32_create_settings(const szPath[])
+{
+	new iFile = fopen(szPath, "wt");
+
+	if (!iFile)
+	{
+		return;
+	}
+
+	fputs(iFile, "; Settings shared by all Slot32 plugins. Changes take effect after a map change.^n^n");
+	fputs(iFile, "; Message with a link to the project in the console of the players: 1 to show, 0 to turn off^n");
+	fputs(iFile, "console_ad = 1^n^n");
+	fputs(iFile, "; Minutes between the messages, at least 1^n");
+	fputs(iFile, "console_ad_interval = 5^n");
 	fclose(iFile);
-	return bEnabled;
 }

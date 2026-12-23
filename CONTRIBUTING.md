@@ -33,6 +33,12 @@ Before using a native, forward or game message, look it up in the original sourc
 
 The documentation has mistakes too. If files or scores depend on the answer, check it with a test on the server. Link the source of an unusual solution in the pull request.
 
+## Log
+
+- Write with `log_amx` what an admin did and what the server owner has to know. In English, players as `%N`, never IP addresses or passwords.
+- Details for finding mistakes only when the plugin runs in debug mode: `if (plugin_flags() & AMX_FLAG_DEBUG)`.
+- No log files or log settings of our own: server owners already have `amxx_logging`, `amx_debug` and the word `debug` in `plugins.ini`.
+
 ## Shared code
 
 `slot32.inc` is compiled into the plugin, servers do not need it. Its version is pinned in `ci/versions.sh`.
@@ -104,6 +110,8 @@ bash tests/run_server.sh
 On Windows the last two steps and `fetch.sh` work in Git Bash with `PLATFORM=windows`. The compiler scripts are for Linux.
 
 Versions and checksums of the tools are in `ci/versions.sh`.
+
+The files in `ci/`, `.github/` and the scripts in `tests/` are the same in all plugins, do not change them here. What is special about this plugin goes into `ci/plugin.sh`.
 
 ## Branches and builds
 

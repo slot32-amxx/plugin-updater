@@ -28,7 +28,7 @@ new const PLUGIN_AUTHOR[] = "belomaxorka";
 #define NAME_SIZE 32
 #define VERSION_SIZE 32
 #define HASH_SIZE 65
-#define CALLER_SIZE 80
+#define CALLER_SIZE 128
 
 const MANIFEST_SCHEMA = 1;
 const RETRY_DELAY = 3600;
@@ -281,7 +281,7 @@ StartCheck(const szInstall[])
 	}
 	else
 	{
-		Report("Looking for updates, requested by %s", g_szCaller);
+		ReportDetail("Looking for updates, requested by %s", g_szCaller);
 	}
 
 	g_bRetry = false;
@@ -423,7 +423,7 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 	// Not an error: the plugin may have no releases for the updater yet
 	if (ezhttp_get_error_code(iRequest) == EZH_OK && ezhttp_get_http_code(iRequest) == HTTP_NOT_FOUND)
 	{
-		Report("%s: the latest release has no manifest.json", szName);
+		ReportDetail("%s: the latest release has no manifest.json", szName);
 		return true;
 	}
 
@@ -586,9 +586,21 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
 
 StartDownload(const szName[], const aRelease[Release])
 {
+	new szCaller[CALLER_SIZE];
+	copy(szCaller, charsmax(szCaller), g_szCaller);
+
+	// The name may be in any encoding, and JSON accepts only valid UTF-8
+	for (new i; szCaller[i]; i++)
+	{
+		if (!(' ' <= szCaller[i] <= '~'))
+		{
+			szCaller[i] = '?';
+		}
+	}
+
 	WriteState(szName, "stage", STAGE_NONE);
 	WriteState(szName, "target", aRelease[Release_Version]);
-	WriteState(szName, "requested_by", g_szCaller);
+	WriteState(szName, "requested_by", szCaller);
 	WriteState(szName, "automatic", g_szInstall[0] ? "" : "1");
 	WriteStateNumber("files", aRelease[Release_Files], szName);
 	WriteState(szName, "sha256_plugin", aRelease[Release_PluginHash]);
@@ -1096,7 +1108,25 @@ Report(const szFormat[], any:...)
 	new szText[256];
 	vformat(szText, charsmax(szText), szFormat, 2);
 	log_amx("%s", szText);
+	ShowToCaller(szText);
+}
 
+// The same for what an owner does not need every day: it gets into the log only if the plugin runs in debug mode
+ReportDetail(const szFormat[], any:...)
+{
+	new szText[256];
+	vformat(szText, charsmax(szText), szFormat, 2);
+
+	if (plugin_flags() & AMX_FLAG_DEBUG)
+	{
+		log_amx("%s", szText);
+	}
+
+	ShowToCaller(szText);
+}
+
+ShowToCaller(const szText[])
+{
 	new id = (g_bChecking && !g_bAutomatic) ? FindCaller() : 0;
 
 	if (id)
@@ -1142,20 +1172,7 @@ DescribeCaller(const id, szCaller[], const iSize)
 		return;
 	}
 
-	new szName[MAX_NAME_LENGTH], szAuth[MAX_AUTHID_LENGTH];
-	get_user_name(id, szName, charsmax(szName));
-	get_user_authid(id, szAuth, charsmax(szAuth));
-
-	// Names may be in any encoding, and JSON accepts only valid UTF-8
-	for (new i; szName[i]; i++)
-	{
-		if (!(' ' <= szName[i] <= '~'))
-		{
-			szName[i] = '?';
-		}
-	}
-
-	formatex(szCaller, iSize, "%s <%s>", szName, szAuth);
+	formatex(szCaller, iSize, "%N", id);
 }
 
 // ---- Plugins and versions

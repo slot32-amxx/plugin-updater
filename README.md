@@ -83,17 +83,18 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 - A version with a new first number needs manual steps, so it is only reported.
 - A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
 - PluginUpdater installs its own updates only by the command. If its new version does not start, copy the old files back by hand.
-- Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`. All actions are written to the AMX Mod X log.
+- Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`. All actions are written to the AMX Mod X log. With `debug` after the name in `plugins.ini` it also gets the details of every check.
 
 Files are downloaded only from [github.com/slot32-amxx](https://github.com/slot32-amxx), the address cannot be changed. No information about the server is collected.
 
-## Console message
+## Shared settings
 
-Once in 5 minutes the players get one line in their console with a link to this project. It is shared by all Slot32 plugins on the server. To change the interval or turn it off, edit `addons/amxmodx/configs/slot32.ini`:
+All Slot32 plugins on the server share the file `addons/amxmodx/configs/slot32.ini`:
 
-```ini
-console_ad = 0
-```
+| Setting | Default | Description |
+| --- | --- | --- |
+| `console_ad` | `1` | A line with a link to the project in the console of the players, `0` to turn it off |
+| `console_ad_interval` | `5` | Minutes between these lines |
 
 ## Translations
 
