@@ -39,6 +39,11 @@ jobs:
       - name: Download tools
         run: bash ci/fetch.sh
 
+      # The version in the game shows that this is not a release: 1.2.0+a1b2c3d
+      - name: Mark the development build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: sed -i -E "s/^(new const PLUGIN_VERSION\[\] = \"[^\"+]+)\";/\1+${GITHUB_SHA::7}\";/" addons/amxmodx/scripting/*.sma
+
       - name: Compile
         run: bash ci/build.sh
 
@@ -105,57 +110,6 @@ jobs:
         with:
           path: .server
           key: hlds-steam_legacy-${{ matrix.platform }}-1
-
-      - name: Install server
-        run: bash ci/install_server.sh
-
-      - name: Test on a server
-        run: bash tests/run_server.sh
-
-      # They are built from the same source and only have another address and shorter delays
-      - uses: actions/upload-artifact@v7
-        if: matrix.amxx == '1.9'
-        with:
-          name: tests
-          path: build/tests/
-          if-no-files-found: error
-
-  # Releases are built with 1.9. This runs the same files on the newer version
-  release-file:
-    name: Release file on AMX Mod X 1.10
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      AMXX: '1.10'
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install 32-bit libraries
-        timeout-minutes: 5
-        run: |
-          echo 'Acquire { Retries "3"; http::Timeout "20"; https::Timeout "20"; };' | sudo tee /etc/apt/apt.conf.d/99timeout
-          sudo dpkg --add-architecture i386
-          sudo apt-get update -q
-          sudo apt-get install -qy lib32gcc-s1 lib32stdc++6 zlib1g:i386
-
-      - name: Download tools
-        run: bash ci/fetch.sh
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: build/plugins
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: tests
-          path: build/tests
-
-      - uses: actions/cache@v6
-        with:
-          path: .server
-          key: hlds-steam_legacy-1
 
       - name: Install server
         run: bash ci/install_server.sh

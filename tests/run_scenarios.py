@@ -62,7 +62,8 @@ class Server:
         self.web.mkdir(parents=True)
         # Only the large files that the server just reads are shared
         shared = lambda a, b: os.link(a, b) if Path(a).suffix in (".bsp", ".wad", ".mdl", ".wav", ".spr") else shutil.copy2(a, b)
-        shutil.copytree(args.server, self.path, copy_function=shared)
+        # Steam puts links to files that do not exist into the Linux server
+        shutil.copytree(args.server, self.path, symlinks=True, copy_function=shared)
         shutil.rmtree(self.amxx / "logs", ignore_errors=True)
         (self.amxx / "logs").mkdir()
 
@@ -120,8 +121,9 @@ class Server:
         options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 16 +map de_dust2"
         log = self.path / f"output{self.runs}.txt"
         # On Windows the text goes to the console window, but the engine writes it to this file too
-        console = self.path / "qconsole.log"
-        console.unlink(missing_ok=True)
+        consoles = [self.path / "qconsole.log", self.game / "qconsole.log"]
+        for console in consoles:
+            console.unlink(missing_ok=True)
         self.runs += 1
         if WINDOWS:
             info = subprocess.STARTUPINFO()
@@ -144,7 +146,7 @@ class Server:
                 self.check(killed, "the server stops by itself")
                 break
             time.sleep(0.1)
-        self.console += (console if console.exists() else log).read_text("utf-8", "replace")
+        self.console += "".join(p.read_text("utf-8", "replace") for p in (log, *consoles) if p.exists())
 
     # Results
 
@@ -430,7 +432,8 @@ def waits_for_the_map_with_the_plugin(s):
 
 @scenario
 def updates_itself_only_by_command(s):
-    version = subprocess.run(["bash", "ci/version.sh"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip().split("+")[0]
+    source = (ROOT / "addons/amxmodx/scripting/plugin_updater.sma").read_text("utf-8")
+    version = re.search(r'^new const PLUGIN_VERSION\[\] = "([^"+]+)', source, re.M)[1]
     following = version.rpartition(".")[0] + ".999"
     build = s.args.tests / "plugin_updater_next.amxx"
     lang = ROOT / "addons/amxmodx/data/lang/plugin_updater.txt"
