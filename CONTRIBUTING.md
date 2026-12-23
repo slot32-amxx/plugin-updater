@@ -33,12 +33,17 @@ Before using a native, forward or game message, look it up in the original sourc
 
 The documentation has mistakes too. If files or scores depend on the answer, check it with a test on the server. Link the source of an unusual solution in the pull request.
 
+## Log
+
+- Write with `log_amx` what an admin did and what the server owner has to know. In English, players as `%N`, never IP addresses or passwords.
+- Details for finding mistakes only when the plugin runs in debug mode: `if (plugin_flags() & AMX_FLAG_DEBUG)`.
+- No log files or log settings of our own: server owners already have `amxx_logging`, `amx_debug` and the word `debug` in `plugins.ini`.
+
 ## Shared code
 
 `slot32.inc` is compiled into the plugin, servers do not need it. Its version is pinned in `ci/versions.sh`.
 
-- Use it for chat messages, the tag cvar and the log.
-- Log with `s32_log` what an admin did and what the server owner has to know, with `s32_log_debug` the details for finding mistakes. In English, players as `%N`, never IP addresses or passwords. All plugins write to one log, `configs/slot32.ini` turns it on and off.
+- Use it for chat messages and the tag cvar.
 - Call `s32_start_ad()` in `plugin_init`. All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
 - State the oldest suitable version with `#if S32_VERSION < 10000` and `#error`.
 - A function moves there only with two named users: one plugin that already has it and another one that is planned. No wrappers around what AMX Mod X or ReAPI already does, no new dependencies.

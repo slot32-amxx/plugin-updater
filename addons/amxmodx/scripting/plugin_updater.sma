@@ -102,9 +102,6 @@ public plugin_precache()
 {
 	new szPath[PLATFORM_MAX_PATH];
 
-	// The log takes the name from here, and the recovery below may already write to it
-	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
-
 	GetStorePath("", szPath, charsmax(szPath));
 	mkdir(szPath);
 	GetStorePath(DIR_DOWNLOAD, szPath, charsmax(szPath));
@@ -118,6 +115,7 @@ public plugin_precache()
 
 public plugin_init()
 {
+	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
 	register_dictionary("plugin_updater.txt");
 	register_concmd("amx_plugin_updater", "CmdUpdater", -1, COMMAND_USAGE);
 
@@ -748,7 +746,7 @@ Install(const szName[], const szCurrent[])
 	if (SwapFiles(szName, iFiles, DIR_DOWNLOAD, DIR_BACKUP))
 	{
 		WriteState(szName, "stage", STAGE_INSTALLED);
-		s32_log("%s: %s is replaced with %s, requested by %s", szName, szCurrent, szTarget, szCaller);
+		log_amx("%s: %s is replaced with %s, requested by %s", szName, szCurrent, szTarget, szCaller);
 	}
 	else
 	{
@@ -776,7 +774,7 @@ bool:Restore(const szName[])
 
 	if (!(iFiles & (1 << File_Plugin)) || !SwapFiles(szName, iFiles, DIR_BACKUP, DIR_DOWNLOAD))
 	{
-		s32_log("%s: cannot restore the previous version", szName);
+		log_amx("%s: cannot restore the previous version", szName);
 		return false;
 	}
 
@@ -806,7 +804,7 @@ bool:SwapFiles(const szName[], const iFiles, const szFrom[], const szTo[])
 			continue;
 		}
 
-		s32_log("%s: cannot replace %s", szName, szLive);
+		log_amx("%s: cannot replace %s", szName, szLive);
 
 		while (--iFile >= 0)
 		{
@@ -874,7 +872,7 @@ RecoverUpdates()
 
 		if (IsStage(szName, STAGE_INSTALLING))
 		{
-			s32_log("%s: the installation was interrupted", szName);
+			log_amx("%s: the installation was interrupted", szName);
 			Restore(szName);
 			WriteState(szName, "stage", STAGE_NONE);
 		}
@@ -935,7 +933,7 @@ ConfirmUpdates()
 			ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 			WriteState(szName, "stage", STAGE_NONE);
 			TrieSetCell(g_tUpdated, szName, 1);
-			s32_log("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
+			log_amx("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
 		}
 
 		json_free(jPlugins);
@@ -951,11 +949,11 @@ RejectUpdate(const szName[], const szReason[])
 
 	ReadState(szName, "target", szTarget, charsmax(szTarget));
 	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
-	s32_log("%s: %s is rejected: %s", szName, szTarget, szReason);
+	log_amx("%s: %s is rejected: %s", szName, szTarget, szReason);
 
 	if (Restore(szName))
 	{
-		s32_log("%s: %s is restored and will work from the next map", szName, szPrevious);
+		log_amx("%s: %s is restored and will work from the next map", szName, szPrevious);
 	}
 
 	WriteState(szName, "stage", STAGE_NONE);
@@ -983,7 +981,7 @@ RollBack(const id, const szName[])
 		WriteState(szName, "blocked", szVersion);
 		SaveState();
 
-		s32_log("%s: the update to %s is cancelled by %s", szName, szVersion, szCaller);
+		log_amx("%s: the update to %s is cancelled by %s", szName, szVersion, szCaller);
 		Reply(id, "PU_CANCELLED", szName, szVersion);
 		return;
 	}
@@ -1000,7 +998,7 @@ RollBack(const id, const szName[])
 	WriteState(szName, "blocked", szVersion);
 	SaveState();
 
-	s32_log("%s: %s is rolled back to %s by %s", szName, szVersion, szPrevious, szCaller);
+	log_amx("%s: %s is rolled back to %s by %s", szName, szVersion, szPrevious, szCaller);
 	Reply(id, "PU_ROLLED_BACK", szName, szPrevious);
 }
 
@@ -1109,16 +1107,21 @@ Report(const szFormat[], any:...)
 {
 	new szText[256];
 	vformat(szText, charsmax(szText), szFormat, 2);
-	s32_log("%s", szText);
+	log_amx("%s", szText);
 	ShowToCaller(szText);
 }
 
-// The same for what an owner does not need in the log every day
+// The same for what an owner does not need every day: it gets into the log only if the plugin runs in debug mode
 ReportDetail(const szFormat[], any:...)
 {
 	new szText[256];
 	vformat(szText, charsmax(szText), szFormat, 2);
-	s32_log_debug("%s", szText);
+
+	if (plugin_flags() & AMX_FLAG_DEBUG)
+	{
+		log_amx("%s", szText);
+	}
+
 	ShowToCaller(szText);
 }
 
@@ -1369,7 +1372,7 @@ bool:SaveState()
 		return true;
 	}
 
-	s32_log("Cannot write %s", szPath);
+	log_amx("Cannot write %s", szPath);
 	return false;
 }
 
