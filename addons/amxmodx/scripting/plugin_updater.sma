@@ -28,7 +28,7 @@ new const PLUGIN_AUTHOR[] = "belomaxorka";
 #define NAME_SIZE 32
 #define VERSION_SIZE 32
 #define HASH_SIZE 65
-#define CALLER_SIZE 80
+#define CALLER_SIZE 128
 
 const MANIFEST_SCHEMA = 1;
 const RETRY_DELAY = 3600;
@@ -102,6 +102,9 @@ public plugin_precache()
 {
 	new szPath[PLATFORM_MAX_PATH];
 
+	// The log takes the name from here, and the recovery below may already write to it
+	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
+
 	GetStorePath("", szPath, charsmax(szPath));
 	mkdir(szPath);
 	GetStorePath(DIR_DOWNLOAD, szPath, charsmax(szPath));
@@ -115,7 +118,6 @@ public plugin_precache()
 
 public plugin_init()
 {
-	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
 	register_dictionary("plugin_updater.txt");
 	register_concmd("amx_plugin_updater", "CmdUpdater", -1, COMMAND_USAGE);
 
@@ -281,7 +283,7 @@ StartCheck(const szInstall[])
 	}
 	else
 	{
-		Report("Looking for updates, requested by %s", g_szCaller);
+		ReportDetail("Looking for updates, requested by %s", g_szCaller);
 	}
 
 	g_bRetry = false;
@@ -423,7 +425,7 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 	// Not an error: the plugin may have no releases for the updater yet
 	if (ezhttp_get_error_code(iRequest) == EZH_OK && ezhttp_get_http_code(iRequest) == HTTP_NOT_FOUND)
 	{
-		Report("%s: the latest release has no manifest.json", szName);
+		ReportDetail("%s: the latest release has no manifest.json", szName);
 		return true;
 	}
 
@@ -586,9 +588,21 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
 
 StartDownload(const szName[], const aRelease[Release])
 {
+	new szCaller[CALLER_SIZE];
+	copy(szCaller, charsmax(szCaller), g_szCaller);
+
+	// The name may be in any encoding, and JSON accepts only valid UTF-8
+	for (new i; szCaller[i]; i++)
+	{
+		if (!(' ' <= szCaller[i] <= '~'))
+		{
+			szCaller[i] = '?';
+		}
+	}
+
 	WriteState(szName, "stage", STAGE_NONE);
 	WriteState(szName, "target", aRelease[Release_Version]);
-	WriteState(szName, "requested_by", g_szCaller);
+	WriteState(szName, "requested_by", szCaller);
 	WriteState(szName, "automatic", g_szInstall[0] ? "" : "1");
 	WriteStateNumber("files", aRelease[Release_Files], szName);
 	WriteState(szName, "sha256_plugin", aRelease[Release_PluginHash]);
@@ -734,7 +748,7 @@ Install(const szName[], const szCurrent[])
 	if (SwapFiles(szName, iFiles, DIR_DOWNLOAD, DIR_BACKUP))
 	{
 		WriteState(szName, "stage", STAGE_INSTALLED);
-		log_amx("%s: %s is replaced with %s, requested by %s", szName, szCurrent, szTarget, szCaller);
+		s32_log("%s: %s is replaced with %s, requested by %s", szName, szCurrent, szTarget, szCaller);
 	}
 	else
 	{
@@ -762,7 +776,7 @@ bool:Restore(const szName[])
 
 	if (!(iFiles & (1 << File_Plugin)) || !SwapFiles(szName, iFiles, DIR_BACKUP, DIR_DOWNLOAD))
 	{
-		log_amx("%s: cannot restore the previous version", szName);
+		s32_log("%s: cannot restore the previous version", szName);
 		return false;
 	}
 
@@ -792,7 +806,7 @@ bool:SwapFiles(const szName[], const iFiles, const szFrom[], const szTo[])
 			continue;
 		}
 
-		log_amx("%s: cannot replace %s", szName, szLive);
+		s32_log("%s: cannot replace %s", szName, szLive);
 
 		while (--iFile >= 0)
 		{
@@ -860,7 +874,7 @@ RecoverUpdates()
 
 		if (IsStage(szName, STAGE_INSTALLING))
 		{
-			log_amx("%s: the installation was interrupted", szName);
+			s32_log("%s: the installation was interrupted", szName);
 			Restore(szName);
 			WriteState(szName, "stage", STAGE_NONE);
 		}
@@ -921,7 +935,7 @@ ConfirmUpdates()
 			ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 			WriteState(szName, "stage", STAGE_NONE);
 			TrieSetCell(g_tUpdated, szName, 1);
-			log_amx("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
+			s32_log("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
 		}
 
 		json_free(jPlugins);
@@ -937,11 +951,11 @@ RejectUpdate(const szName[], const szReason[])
 
 	ReadState(szName, "target", szTarget, charsmax(szTarget));
 	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
-	log_amx("%s: %s is rejected: %s", szName, szTarget, szReason);
+	s32_log("%s: %s is rejected: %s", szName, szTarget, szReason);
 
 	if (Restore(szName))
 	{
-		log_amx("%s: %s is restored and will work from the next map", szName, szPrevious);
+		s32_log("%s: %s is restored and will work from the next map", szName, szPrevious);
 	}
 
 	WriteState(szName, "stage", STAGE_NONE);
@@ -969,7 +983,7 @@ RollBack(const id, const szName[])
 		WriteState(szName, "blocked", szVersion);
 		SaveState();
 
-		log_amx("%s: the update to %s is cancelled by %s", szName, szVersion, szCaller);
+		s32_log("%s: the update to %s is cancelled by %s", szName, szVersion, szCaller);
 		Reply(id, "PU_CANCELLED", szName, szVersion);
 		return;
 	}
@@ -986,7 +1000,7 @@ RollBack(const id, const szName[])
 	WriteState(szName, "blocked", szVersion);
 	SaveState();
 
-	log_amx("%s: %s is rolled back to %s by %s", szName, szVersion, szPrevious, szCaller);
+	s32_log("%s: %s is rolled back to %s by %s", szName, szVersion, szPrevious, szCaller);
 	Reply(id, "PU_ROLLED_BACK", szName, szPrevious);
 }
 
@@ -1095,8 +1109,21 @@ Report(const szFormat[], any:...)
 {
 	new szText[256];
 	vformat(szText, charsmax(szText), szFormat, 2);
-	log_amx("%s", szText);
+	s32_log("%s", szText);
+	ShowToCaller(szText);
+}
 
+// The same for what an owner does not need in the log every day
+ReportDetail(const szFormat[], any:...)
+{
+	new szText[256];
+	vformat(szText, charsmax(szText), szFormat, 2);
+	s32_log_debug("%s", szText);
+	ShowToCaller(szText);
+}
+
+ShowToCaller(const szText[])
+{
 	new id = (g_bChecking && !g_bAutomatic) ? FindCaller() : 0;
 
 	if (id)
@@ -1142,20 +1169,7 @@ DescribeCaller(const id, szCaller[], const iSize)
 		return;
 	}
 
-	new szName[MAX_NAME_LENGTH], szAuth[MAX_AUTHID_LENGTH];
-	get_user_name(id, szName, charsmax(szName));
-	get_user_authid(id, szAuth, charsmax(szAuth));
-
-	// Names may be in any encoding, and JSON accepts only valid UTF-8
-	for (new i; szName[i]; i++)
-	{
-		if (!(' ' <= szName[i] <= '~'))
-		{
-			szName[i] = '?';
-		}
-	}
-
-	formatex(szCaller, iSize, "%s <%s>", szName, szAuth);
+	formatex(szCaller, iSize, "%N", id);
 }
 
 // ---- Plugins and versions
@@ -1355,7 +1369,7 @@ bool:SaveState()
 		return true;
 	}
 
-	log_amx("Cannot write %s", szPath);
+	s32_log("Cannot write %s", szPath);
 	return false;
 }
 

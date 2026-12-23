@@ -37,7 +37,8 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 `slot32.inc` is compiled into the plugin, servers do not need it. Its version is pinned in `ci/versions.sh`.
 
-- Use it for chat messages and the tag cvar.
+- Use it for chat messages, the tag cvar and the log.
+- Log with `s32_log` what an admin did and what the server owner has to know, with `s32_log_debug` the details for finding mistakes. In English, players as `%N`, never IP addresses or passwords. All plugins write to one log, `configs/slot32.ini` turns it on and off.
 - Call `s32_start_ad()` in `plugin_init`. All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
 - State the oldest suitable version with `#if S32_VERSION < 10000` and `#error`.
 - A function moves there only with two named users: one plugin that already has it and another one that is planned. No wrappers around what AMX Mod X or ReAPI already does, no new dependencies.
@@ -104,6 +105,8 @@ bash tests/run_server.sh
 On Windows the last two steps and `fetch.sh` work in Git Bash with `PLATFORM=windows`. The compiler scripts are for Linux.
 
 Versions and checksums of the tools are in `ci/versions.sh`.
+
+The files in `ci/`, `.github/` and the scripts in `tests/` are the same in all plugins, do not change them here. What is special about this plugin goes into `ci/plugin.sh`.
 
 ## Branches and builds
 

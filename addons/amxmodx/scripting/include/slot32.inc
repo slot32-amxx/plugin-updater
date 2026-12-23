@@ -76,8 +76,8 @@ stock s32_print(const id, const szFormat[], any:...)
 	}
 }
 
-// Plugins built with different versions of this file share the settings file and the localinfo key.
-// Never change the names of the file, its keys or the localinfo key.
+// Plugins built with different versions of this file share the settings file, the log and the localinfo key.
+// Never change the names of the files, of the settings or of the key.
 
 #define S32_AD_TEXT "[Slot32] Plugins for Counter-Strike 1.6 servers: https://slot32-amxx.github.io"
 #define S32_AD_LOCALINFO "_s32_ad_time"
@@ -87,24 +87,93 @@ stock s32_print(const id, const szFormat[], any:...)
 	#define S32_AD_MINUTE 60.0
 #endif
 
-stock Float:g_flS32AdInterval;
+enum S32LogMode
+{
+	S32Log_Off = 0,
+	S32Log_Normal,
+	S32Log_Debug
+};
+
+stock bool:g_bS32SettingsRead;
+stock bool:g_bS32Ad = true;
+stock Float:g_flS32AdInterval = 5.0;
+stock S32LogMode:g_iS32LogMode = S32Log_Normal;
+stock bool:g_bS32LogFile = true;
+stock bool:g_bS32LogConsole = true;
+
+/**
+ * Writes an important event to the common log of the Slot32 plugins: what an admin did, what went wrong.
+ * The name of the plugin is added by itself. Write in English, without line breaks, IP addresses and passwords.
+ *
+ * Server owners choose in configs/slot32.ini whether the log is on and where it goes:
+ * logs/slot32_<date>.log, the server console or both.
+ *
+ * @param szFormat      Format string
+ * @param ...           Format parameters
+ */
+stock s32_log(const szFormat[], any:...)
+{
+	new szMessage[256];
+	vformat(szMessage, charsmax(szMessage), szFormat, 2);
+	s32_write_log(S32Log_Normal, szMessage);
+}
+
+/**
+ * Writes details that help to find a mistake. They are in the log only with log = 2.
+ *
+ * @param szFormat      Format string
+ * @param ...           Format parameters
+ */
+stock s32_log_debug(const szFormat[], any:...)
+{
+	new szMessage[256];
+	vformat(szMessage, charsmax(szMessage), szFormat, 2);
+	s32_write_log(S32Log_Debug, szMessage);
+}
+
+// log_to_file() is not used: it always writes to the server console as well
+stock s32_write_log(const S32LogMode:iMode, const szMessage[])
+{
+	s32_read_settings();
+
+	if (iMode > g_iS32LogMode)
+	{
+		return;
+	}
+
+	new szPlugin[32], szTime[32], szLine[384];
+	get_plugin(-1, .name = szPlugin, .len2 = charsmax(szPlugin));
+	get_time("%Y-%m-%d %H:%M:%S", szTime, charsmax(szTime));
+	formatex(szLine, charsmax(szLine), "%s [%s]%s %s", szTime, szPlugin, iMode == S32Log_Debug ? " debug:" : "", szMessage);
+
+	if (g_bS32LogConsole)
+	{
+		server_print("%s", szLine);
+	}
+
+	if (g_bS32LogFile)
+	{
+		new szPath[PLATFORM_MAX_PATH], szName[32];
+		get_localinfo("amxx_logs", szPath, charsmax(szPath));
+		get_time("/slot32_%Y%m%d.log", szName, charsmax(szName));
+		add(szPath, charsmax(szPath), szName);
+		write_file(szPath, szLine);
+	}
+}
 
 /**
  * Starts the console message with a link to the project. Call it once in plugin_init().
  * All plugins of the line on a server share one message, whichever timer fires first prints it.
- * Server owners change it in configs/slot32.ini. These are not cvars: a cvar gets into
- * the generated config of the plugin that happens to be loaded first.
+ * Server owners change it in configs/slot32.ini.
  */
 stock s32_start_ad()
 {
-	new Float:flMinutes = 5.0;
-
 	// The game time starts from zero on every map
 	set_localinfo(S32_AD_LOCALINFO, "");
+	s32_read_settings();
 
-	if (s32_read_ad_settings(flMinutes))
+	if (g_bS32Ad)
 	{
-		g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
 		set_task(g_flS32AdInterval, "s32_ad_task", .flags = "b");
 	}
 }
@@ -138,40 +207,30 @@ public s32_ad_task()
 #endif
 }
 
-// Returns false if the message is turned off. Creates the file with the defaults if there is none
-stock bool:s32_read_ad_settings(&Float:flMinutes)
+// These settings are not cvars: a cvar gets into the generated config of the plugin that happens to be loaded first
+stock s32_read_settings()
 {
-	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[16];
-	new bool:bEnabled = true;
+	if (g_bS32SettingsRead)
+	{
+		return;
+	}
 
+	g_bS32SettingsRead = true;
+
+	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[16];
 	get_localinfo("amxx_configsdir", szPath, charsmax(szPath));
 	add(szPath, charsmax(szPath), "/slot32.ini");
 
+	new Float:flMinutes = 5.0;
+
 	if (!file_exists(szPath))
 	{
-		new iFile = fopen(szPath, "wt");
-
-		if (iFile)
-		{
-			fputs(iFile, "; Settings shared by all Slot32 plugins. Changes take effect after a map change.^n^n");
-			fputs(iFile, "; Message with a link to the project in the console of the players: 1 to show, 0 to turn off^n");
-			fputs(iFile, "console_ad = 1^n^n");
-			fputs(iFile, "; Minutes between the messages, at least 1^n");
-			fputs(iFile, "console_ad_interval = 5^n");
-			fclose(iFile);
-		}
-
-		return bEnabled;
+		s32_create_settings(szPath);
 	}
 
 	new iFile = fopen(szPath, "rt");
 
-	if (!iFile)
-	{
-		return bEnabled;
-	}
-
-	while (fgets(iFile, szLine, charsmax(szLine)))
+	while (iFile && fgets(iFile, szLine, charsmax(szLine)))
 	{
 		trim(szLine);
 
@@ -184,14 +243,53 @@ stock bool:s32_read_ad_settings(&Float:flMinutes)
 
 		if (equal(szKey, "console_ad"))
 		{
-			bEnabled = str_to_num(szValue) != 0;
+			g_bS32Ad = str_to_num(szValue) != 0;
 		}
 		else if (equal(szKey, "console_ad_interval"))
 		{
 			flMinutes = str_to_float(szValue);
 		}
+		else if (equal(szKey, "log"))
+		{
+			g_iS32LogMode = S32LogMode:clamp(str_to_num(szValue), _:S32Log_Off, _:S32Log_Debug);
+		}
+		else if (equal(szKey, "log_file"))
+		{
+			g_bS32LogFile = str_to_num(szValue) != 0;
+		}
+		else if (equal(szKey, "log_console"))
+		{
+			g_bS32LogConsole = str_to_num(szValue) != 0;
+		}
 	}
 
+	if (iFile)
+	{
+		fclose(iFile);
+	}
+
+	g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
+}
+
+stock s32_create_settings(const szPath[])
+{
+	new iFile = fopen(szPath, "wt");
+
+	if (!iFile)
+	{
+		return;
+	}
+
+	fputs(iFile, "; Settings shared by all Slot32 plugins. Changes take effect after a map change.^n^n");
+	fputs(iFile, "; What the plugins write to the log: 0 nothing, 1 important events, 2 also details for finding mistakes^n");
+	fputs(iFile, "log = 1^n^n");
+	fputs(iFile, "; Write the log to addons/amxmodx/logs/slot32_<date>.log^n");
+	fputs(iFile, "log_file = 1^n^n");
+	fputs(iFile, "; Write the log to the server console^n");
+	fputs(iFile, "log_console = 1^n^n");
+	fputs(iFile, "; Message with a link to the project in the console of the players: 1 to show, 0 to turn off^n");
+	fputs(iFile, "console_ad = 1^n^n");
+	fputs(iFile, "; Minutes between the messages, at least 1^n");
+	fputs(iFile, "console_ad_interval = 5^n");
 	fclose(iFile);
-	return bEnabled;
 }

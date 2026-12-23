@@ -10,6 +10,11 @@ git archive HEAD | tar x -C dist/package
 mkdir -p dist/package/addons/amxmodx/plugins
 cp build/plugins/*.amxx dist/package/addons/amxmodx/plugins/
 cp build/plugins/*.amxx dist/
+# The shared include goes into the archive for those who compile the source themselves
+if [ -d .deps/slot32 ]; then
+	mkdir -p dist/package/addons/amxmodx/scripting/include
+	cp .deps/slot32/addons/amxmodx/scripting/include/*.inc dist/package/addons/amxmodx/scripting/include/
+fi
 (cd dist/package && zip -qr "../$name-$version.zip" .)
 rm -rf dist/package
 unzip -l "dist/$name-$version.zip"
