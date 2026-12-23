@@ -62,7 +62,8 @@ class Server:
         self.web.mkdir(parents=True)
         # Only the large files that the server just reads are shared
         shared = lambda a, b: os.link(a, b) if Path(a).suffix in (".bsp", ".wad", ".mdl", ".wav", ".spr") else shutil.copy2(a, b)
-        shutil.copytree(args.server, self.path, copy_function=shared)
+        # Steam puts links to files that do not exist into the Linux server
+        shutil.copytree(args.server, self.path, symlinks=True, copy_function=shared)
         shutil.rmtree(self.amxx / "logs", ignore_errors=True)
         (self.amxx / "logs").mkdir()
 

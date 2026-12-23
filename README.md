@@ -18,6 +18,8 @@ AMX Mod X plugin for Counter-Strike 1.6 that checks for new versions of the [Slo
 
 ## Requirements
 
+A server on Linux or Windows with:
+
 - [ReHLDS](https://github.com/rehlds/ReHLDS)
 - [ReGameDLL_CS](https://github.com/rehlds/ReGameDLL_CS)
 - [Metamod-r](https://github.com/rehlds/Metamod-R)
