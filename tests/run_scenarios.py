@@ -54,7 +54,7 @@ class Server:
         self.game = self.path / "cstrike"
         self.amxx = self.game / "addons/amxmodx"
         self.data = self.amxx / "data/plugin_updater"
-        self.errors, self.plugins, self.console, self.runs = [], [], "", 0
+        self.errors, self.plugins, self.console, self.runs, self.last_run = [], [], "", 0, "the server was not started"
         self.expected_errors = ()
         self.debug = True
 
@@ -147,7 +147,9 @@ class Server:
                 self.check(killed, "the server stops by itself")
                 break
             time.sleep(0.1)
-        self.console += "".join(p.read_text("utf-8", "replace") for p in (log, *consoles) if p.exists())
+        output = "".join(p.read_text("utf-8", "replace") for p in (log, *consoles) if p.exists())
+        self.console += output
+        self.last_run = f"exit code {process.returncode}, end of the output:\n" + "\n".join(output.splitlines()[-25:])
 
     # Results
 
@@ -530,6 +532,7 @@ def main():
             if server.errors:
                 failed += 1
                 print("    files:", server.path)
+                print("    last run:", server.last_run.replace("\n", "\n        "), flush=True)
     print(f"{len(chosen) - failed} of {len(chosen)} passed")
     sys.exit(bool(failed or not chosen))
 
