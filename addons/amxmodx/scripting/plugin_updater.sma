@@ -274,6 +274,16 @@ StartCheck(const szInstall[])
 	copy(g_szInstall, charsmax(g_szInstall), szInstall);
 	g_bChecking = true;
 	g_bFailed = false;
+
+	if (g_szInstall[0])
+	{
+		Report("Looking for updates to install: %s, requested by %s", g_szInstall, g_szCaller);
+	}
+	else
+	{
+		Report("Looking for updates, requested by %s", g_szCaller);
+	}
+
 	g_bRetry = false;
 
 	// Keeps the check open until all requests are sent
@@ -369,7 +379,7 @@ CloseRequest()
 		return;
 	}
 
-	new id = g_iCaller ? find_player("k", g_iCaller) : 0;
+	new id = FindCaller();
 
 	if (g_iCaller && !id)
 	{
@@ -390,14 +400,14 @@ bool:IsResponseGood(const EzHttpRequest:iRequest, const szName[])
 	{
 		new szError[128];
 		ezhttp_get_error_message(iRequest, szError, charsmax(szError));
-		log_amx("%s: download failed: %s", szName, szError);
+		Report("%s: download failed: %s", szName, szError);
 		g_bRetry = true;
 		return false;
 	}
 
 	if (ezhttp_get_http_code(iRequest) != HTTP_OK)
 	{
-		log_amx("%s: download failed: HTTP %d", szName, ezhttp_get_http_code(iRequest));
+		Report("%s: download failed: HTTP %d", szName, ezhttp_get_http_code(iRequest));
 		g_bRetry = true;
 		return false;
 	}
@@ -413,7 +423,7 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 	// Not an error: the plugin may have no releases for the updater yet
 	if (ezhttp_get_error_code(iRequest) == EZH_OK && ezhttp_get_http_code(iRequest) == HTTP_NOT_FOUND)
 	{
-		log_amx("%s: the latest release has no manifest.json", szName);
+		Report("%s: the latest release has no manifest.json", szName);
 		return true;
 	}
 
@@ -444,7 +454,7 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 		return true;
 	}
 
-	log_amx("%s: %s is available, installed %s", szName, aRelease[Release_Version], szCurrent);
+	Report("%s: %s is available, installed %s", szName, aRelease[Release_Version], szCurrent);
 
 	if (ShouldDownload(szName, szCurrent, aRelease[Release_Version]))
 	{
@@ -460,7 +470,7 @@ bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
 
 	if (!json_is_object(jManifest))
 	{
-		log_amx("%s: manifest.json is not valid", szName);
+		Report("%s: manifest.json is not valid", szName);
 		return false;
 	}
 
@@ -469,7 +479,7 @@ bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
 
 	if (!bKnown)
 	{
-		log_amx("%s: manifest.json has an unknown format, update %s first", szName, PLUGIN_NAME);
+		Report("%s: manifest.json has an unknown format, update %s first", szName, PLUGIN_NAME);
 		return false;
 	}
 
@@ -479,7 +489,7 @@ bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
 	// The version becomes a part of the address, and a release is never a development build
 	if (!equal(szText, szName) || !ParseVersion(aRelease[Release_Version], iVersion) || contain(aRelease[Release_Version], "+") != -1 || !json_object_has_value(jManifest, "files", JSONArray))
 	{
-		log_amx("%s: manifest.json is not valid", szName);
+		Report("%s: manifest.json is not valid", szName);
 		return false;
 	}
 
@@ -497,7 +507,7 @@ bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
 
 	if (bValid && !(aRelease[Release_Files] & (1 << File_Plugin)))
 	{
-		log_amx("%s: manifest.json does not contain the plugin", szName);
+		Report("%s: manifest.json does not contain the plugin", szName);
 		return false;
 	}
 
@@ -536,7 +546,7 @@ bool:ReadManifestFile(const JSON:jFile, const szName[], aRelease[Release])
 		return true;
 	}
 
-	log_amx("%s: manifest.json contains a file that is not allowed: %s", szName, szPath);
+	Report("%s: manifest.json contains a file that is not allowed: %s", szName, szPath);
 	return false;
 }
 
@@ -586,6 +596,7 @@ StartDownload(const szName[], const aRelease[Release])
 	WriteStateNumber("size_plugin", aRelease[Release_Sizes][File_Plugin], szName);
 	WriteStateNumber("size_lang", aRelease[Release_Sizes][File_Lang], szName);
 
+	Report("%s: downloading %s", szName, aRelease[Release_Version]);
 	DownloadFile(szName, File_Plugin);
 }
 
@@ -620,6 +631,8 @@ bool:OnFile(const EzHttpRequest:iRequest, const szName[], const iFile)
 		return false;
 	}
 
+	ReportFile(szName, iFile);
+
 	for (new iNext = iFile + 1; iNext < File_Count; iNext++)
 	{
 		if (ReadStateNumber("files", szName) & (1 << iNext))
@@ -631,7 +644,7 @@ bool:OnFile(const EzHttpRequest:iRequest, const szName[], const iFile)
 
 	WriteState(szName, "stage", STAGE_DOWNLOADED);
 	ReadState(szName, "target", szVersion, charsmax(szVersion));
-	log_amx("%s: %s is downloaded and will be installed at the end of the map, requested by %s", szName, szVersion, g_szCaller);
+	Report("%s: %s is downloaded and will be installed at the end of the map, requested by %s", szName, szVersion, g_szCaller);
 	return true;
 }
 
@@ -643,13 +656,13 @@ bool:IsDownloadGood(const szName[], const iFile)
 
 	if (!file_exists(szPath))
 	{
-		log_amx("%s: cannot write or find %s", szName, szPath);
+		Report("%s: cannot write or find %s", szName, szPath);
 		return false;
 	}
 
 	if (file_size(szPath) != ReadStateNumber(fmt("size_%s", FILE_KEYS[iFile]), szName))
 	{
-		log_amx("%s: %s has a wrong size", szName, szPath);
+		Report("%s: %s has a wrong size", szName, szPath);
 		return false;
 	}
 
@@ -658,7 +671,7 @@ bool:IsDownloadGood(const szName[], const iFile)
 
 	if (!equali(szActual, szExpected))
 	{
-		log_amx("%s: %s has a wrong SHA-256", szName, szPath);
+		Report("%s: %s has a wrong SHA-256", szName, szPath);
 		return false;
 	}
 
@@ -1075,6 +1088,45 @@ PrintList(const id)
 			console_print(id, "  %s/releases", szUrl);
 		}
 	}
+}
+
+// Writes the progress to the log, which is also shown in the server console, and to the admin who waits for it
+Report(const szFormat[], any:...)
+{
+	new szText[256];
+	vformat(szText, charsmax(szText), szFormat, 2);
+	log_amx("%s", szText);
+
+	new id = (g_bChecking && !g_bAutomatic) ? FindCaller() : 0;
+
+	if (id)
+	{
+		console_print(id, "[%s] %s", PLUGIN_NAME, szText);
+	}
+}
+
+ReportFile(const szName[], const iFile)
+{
+	new iFiles = ReadStateNumber("files", szName);
+	new iNumber, iCount;
+
+	for (new i; i < File_Count; i++)
+	{
+		if (iFiles & (1 << i))
+		{
+			iCount++;
+			iNumber += (i <= iFile) ? 1 : 0;
+		}
+	}
+
+	Report("%s: [%d/%d] %s.%s, %d bytes, SHA-256 matches", szName, iNumber, iCount, szName, FILE_EXTENSIONS[iFile],
+		ReadStateNumber(fmt("size_%s", FILE_KEYS[iFile]), szName));
+}
+
+// Returns 0 for the server console and for an admin who has left
+FindCaller()
+{
+	return g_iCaller ? find_player("k", g_iCaller) : 0;
 }
 
 Reply(const id, const szKey[], const szName[] = "", const szVersion[] = "")

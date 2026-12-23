@@ -194,10 +194,13 @@ class Server:
 def reports_only_by_default(s):
     s.sample("pu_sample")
     s.release("pu_sample", "1.1.0")
+    s.sample("pu_dev", "1.1.0-dev")
+    s.release("pu_dev", "1.1.1", s.args.tests / "sample_1.1.0.amxx")
     s.run(f"wait {START}", "bot l say hello", "wait 3", LIST, MAP, f"wait {START}")
     s.started("pu_sample", "1.0.0 old", "1.0.0 old")
     s.is_installed("pu_sample", "1.0.0", "old")
     s.logged("pu_sample: 1.1.0 is available, installed 1.0.0")
+    s.logged("pu_dev: 1.1.1 is available, installed 1.1.0+a1b2c3d")
     s.not_logged("is downloaded")
     s.check("\x01[\x04PluginUpdater\x01] \x03pu_sample 1.1.0 is available. Console command: amx_plugin_updater" in s.text("chat.log"), "an admin sees the update in the chat")
     s.printed("pu_sample 1.0.0: pu_sample 1.1.0 is available")
@@ -205,7 +208,7 @@ def reports_only_by_default(s):
     for line in ('pu_check_interval "24"', 'pu_auto_install "0"', 'pu_exclude ""', 'pu_access "l"', 'pu_tag "PluginUpdater"'):
         s.check(line in config, f"config has {line}")
     s.check(abs(s.state()["last_check"] - time.time()) < 120, "the time of the check is saved")
-    s.check(s.log().count("1.1.0 is available") == 1, "the next map does not check again")
+    s.check(s.log().count("pu_sample: 1.1.0 is available") == 1, "the next map does not check again")
 
 
 @scenario
@@ -376,6 +379,12 @@ def checks_access(s):
     s.printed("amx_plugin_updater <check | list | install <name or all> | rollback <name>>")
     s.check(s.log().count("is available") <= 2 and s.log().count("is downloaded") == 1, "only the admin with the flag starts the installation")
     s.logged("Bot <BOT>")
+    admin = s.text("admin_console.log")
+    for text in ("You have no access to this command", "Checking for updates", "[PluginUpdater] pu_sample: 1.1.0 is available, installed 1.0.0",
+                 "[PluginUpdater] pu_sample: [1/2] pu_sample.amxx, ", "[PluginUpdater] pu_sample: [2/2] pu_sample.txt, 23 bytes, SHA-256 matches",
+                 "pu_sample 1.0.0: pu_sample 1.1.0 is downloaded and will be installed when the map changes"):
+        s.check(text in admin, f"the console of the admin has: {text}")
+    s.printed("pu_sample: [2/2] pu_sample.txt, 23 bytes, SHA-256 matches")
     s.started("pu_sample", "1.0.0 old", "1.1.0 new")
 
 

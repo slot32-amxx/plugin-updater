@@ -51,6 +51,16 @@ The command works in the console of the server and of the admins with a flag fro
 
 The name is the name of the file without `.amxx`, for example `resetscore`.
 
+The progress is shown in the console of the server and of the admin who used the command:
+
+```
+resetscore: 1.2.0 is available, installed 1.1.0
+resetscore: downloading 1.2.0
+resetscore: [1/2] resetscore.amxx, 4552 bytes, SHA-256 matches
+resetscore: [2/2] resetscore.txt, 3964 bytes, SHA-256 matches
+resetscore: 1.2.0 is downloaded and will be installed at the end of the map, requested by the server console
+```
+
 ## Configuration
 
 The plugin creates `addons/amxmodx/configs/plugins/plugin_updater.cfg` on the first start. Changes take effect after a map change.
