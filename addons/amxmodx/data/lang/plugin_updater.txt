@@ -1,0 +1,474 @@
+[en]
+PU_AVAILABLE = %s %s is available. Console command: amx_plugin_updater
+PU_MAJOR = %s %s is available, but it has to be installed by hand
+PU_DOWNLOADED = %s %s is downloaded and will be installed when the map changes
+PU_UPDATED = %s is updated to %s
+PU_NOT_STARTED = %s %s did not start, the previous version is restored
+PU_ROLLED_BACK = %s: version %s is restored and will work on the next map
+PU_CANCELLED = %s: the update to %s is cancelled
+PU_LATEST = the latest version is installed
+PU_UNKNOWN = no information about releases
+PU_EXCLUDED = excluded in the pu_exclude setting
+PU_OUTDATED = update PluginUpdater first
+PU_CHECKING = Checking for updates
+PU_BUSY = The plugin is busy, try again in a few seconds
+PU_FAILED = Not everything could be downloaded, see the AMX Mod X log
+PU_NOT_FOUND = %s: there is no such plugin
+PU_NO_BACKUP = %s: there is no previous version to restore
+PU_NO_ACCESS = You have no access to this command
+
+[de]
+PU_AVAILABLE = %s %s ist verfügbar. Konsolenbefehl: amx_plugin_updater
+PU_MAJOR = %s %s ist verfügbar, muss aber von Hand installiert werden
+PU_DOWNLOADED = %s %s ist heruntergeladen und wird beim Kartenwechsel installiert
+PU_UPDATED = %s wurde auf %s aktualisiert
+PU_NOT_STARTED = %s %s ist nicht gestartet, die vorherige Version wurde wiederhergestellt
+PU_ROLLED_BACK = %s: Version %s ist wiederhergestellt und läuft ab der nächsten Karte
+PU_CANCELLED = %s: Das Update auf %s wurde abgebrochen
+PU_LATEST = Die neueste Version ist installiert
+PU_UNKNOWN = Keine Informationen über Veröffentlichungen
+PU_EXCLUDED = In der Einstellung pu_exclude ausgeschlossen
+PU_OUTDATED = Aktualisieren Sie zuerst PluginUpdater
+PU_CHECKING = Suche nach Updates
+PU_BUSY = Das Plugin ist beschäftigt, versuchen Sie es in einigen Sekunden erneut
+PU_FAILED = Nicht alles konnte heruntergeladen werden, siehe AMX Mod X-Log
+PU_NOT_FOUND = %s: Dieses Plugin gibt es nicht
+PU_NO_BACKUP = %s: Es gibt keine vorherige Version zum Wiederherstellen
+PU_NO_ACCESS = Sie haben keinen Zugriff auf diesen Befehl
+
+[sr]
+PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
+PU_MAJOR = %s %s je dostupan, ali mora da se instalira ručno
+PU_DOWNLOADED = %s %s je preuzet i biće instaliran pri promeni mape
+PU_UPDATED = %s je ažuriran na %s
+PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
+PU_ROLLED_BACK = %s: verzija %s je vraćena i radiće od sledeće mape
+PU_CANCELLED = %s: ažuriranje na %s je otkazano
+PU_LATEST = instalirana je najnovija verzija
+PU_UNKNOWN = nema podataka o izdanjima
+PU_EXCLUDED = isključen u podešavanju pu_exclude
+PU_OUTDATED = prvo ažurirajte PluginUpdater
+PU_CHECKING = Provera ažuriranja
+PU_BUSY = Plugin je zauzet, pokušajte ponovo za nekoliko sekundi
+PU_FAILED = Nije sve preuzeto, pogledajte AMX Mod X log
+PU_NOT_FOUND = %s: takav plugin ne postoji
+PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
+PU_NO_ACCESS = Nemate pristup ovoj komandi
+
+[tr]
+PU_AVAILABLE = %s %s mevcut. Konsol komutu: amx_plugin_updater
+PU_MAJOR = %s %s mevcut, ancak elle kurulması gerekiyor
+PU_DOWNLOADED = %s %s indirildi, harita değişince kurulacak
+PU_UPDATED = %s, %s sürümüne güncellendi
+PU_NOT_STARTED = %s %s başlamadı, önceki sürüm geri yüklendi
+PU_ROLLED_BACK = %s: %s sürümü geri yüklendi, sonraki haritada çalışacak
+PU_CANCELLED = %s: %s güncellemesi iptal edildi
+PU_LATEST = en son sürüm kurulu
+PU_UNKNOWN = sürümler hakkında bilgi yok
+PU_EXCLUDED = pu_exclude ayarında hariç tutuldu
+PU_OUTDATED = önce PluginUpdater eklentisini güncelleyin
+PU_CHECKING = Güncellemeler denetleniyor
+PU_BUSY = Eklenti meşgul, birkaç saniye sonra tekrar deneyin
+PU_FAILED = Her şey indirilemedi, AMX Mod X günlüğüne bakın
+PU_NOT_FOUND = %s: böyle bir eklenti yok
+PU_NO_BACKUP = %s: geri yüklenecek önceki sürüm yok
+PU_NO_ACCESS = Bu komuta erişiminiz yok
+
+[fr]
+PU_AVAILABLE = %s %s est disponible. Commande console : amx_plugin_updater
+PU_MAJOR = %s %s est disponible, mais doit être installé à la main
+PU_DOWNLOADED = %s %s est téléchargé et sera installé au changement de carte
+PU_UPDATED = %s est mis à jour vers %s
+PU_NOT_STARTED = %s %s n'a pas démarré, la version précédente est rétablie
+PU_ROLLED_BACK = %s : la version %s est rétablie et fonctionnera sur la prochaine carte
+PU_CANCELLED = %s : la mise à jour vers %s est annulée
+PU_LATEST = la dernière version est installée
+PU_UNKNOWN = aucune information sur les versions publiées
+PU_EXCLUDED = exclu dans le réglage pu_exclude
+PU_OUTDATED = mettez d'abord PluginUpdater à jour
+PU_CHECKING = Recherche de mises à jour
+PU_BUSY = Le plugin est occupé, réessayez dans quelques secondes
+PU_FAILED = Tout n'a pas pu être téléchargé, voir le journal d'AMX Mod X
+PU_NOT_FOUND = %s : ce plugin n'existe pas
+PU_NO_BACKUP = %s : aucune version précédente à rétablir
+PU_NO_ACCESS = Vous n'avez pas accès à cette commande
+
+[sv]
+PU_AVAILABLE = %s %s är tillgänglig. Konsolkommando: amx_plugin_updater
+PU_MAJOR = %s %s är tillgänglig men måste installeras för hand
+PU_DOWNLOADED = %s %s är hämtad och installeras vid kartbytet
+PU_UPDATED = %s är uppdaterad till %s
+PU_NOT_STARTED = %s %s startade inte, den tidigare versionen är återställd
+PU_ROLLED_BACK = %s: version %s är återställd och fungerar från nästa karta
+PU_CANCELLED = %s: uppdateringen till %s är avbruten
+PU_LATEST = den senaste versionen är installerad
+PU_UNKNOWN = ingen information om utgåvor
+PU_EXCLUDED = undantagen i inställningen pu_exclude
+PU_OUTDATED = uppdatera PluginUpdater först
+PU_CHECKING = Söker efter uppdateringar
+PU_BUSY = Insticksmodulen är upptagen, försök igen om några sekunder
+PU_FAILED = Allt kunde inte hämtas, se AMX Mod X-loggen
+PU_NOT_FOUND = %s: det finns ingen sådan insticksmodul
+PU_NO_BACKUP = %s: det finns ingen tidigare version att återställa
+PU_NO_ACCESS = Du har inte tillgång till det här kommandot
+
+[da]
+PU_AVAILABLE = %s %s er tilgængelig. Konsolkommando: amx_plugin_updater
+PU_MAJOR = %s %s er tilgængelig, men skal installeres manuelt
+PU_DOWNLOADED = %s %s er hentet og installeres ved baneskift
+PU_UPDATED = %s er opdateret til %s
+PU_NOT_STARTED = %s %s startede ikke, den forrige version er gendannet
+PU_ROLLED_BACK = %s: version %s er gendannet og virker fra næste bane
+PU_CANCELLED = %s: opdateringen til %s er annulleret
+PU_LATEST = den nyeste version er installeret
+PU_UNKNOWN = ingen oplysninger om udgivelser
+PU_EXCLUDED = udeladt i indstillingen pu_exclude
+PU_OUTDATED = opdater først PluginUpdater
+PU_CHECKING = Søger efter opdateringer
+PU_BUSY = Pluginet er optaget, prøv igen om et par sekunder
+PU_FAILED = Ikke alt kunne hentes, se AMX Mod X-loggen
+PU_NOT_FOUND = %s: der findes ikke et sådant plugin
+PU_NO_BACKUP = %s: der er ingen tidligere version at gendanne
+PU_NO_ACCESS = Du har ikke adgang til denne kommando
+
+[pl]
+PU_AVAILABLE = %s %s jest dostępny. Polecenie konsoli: amx_plugin_updater
+PU_MAJOR = %s %s jest dostępny, ale trzeba go zainstalować ręcznie
+PU_DOWNLOADED = %s %s został pobrany i będzie zainstalowany przy zmianie mapy
+PU_UPDATED = %s zaktualizowano do %s
+PU_NOT_STARTED = %s %s nie uruchomił się, przywrócono poprzednią wersję
+PU_ROLLED_BACK = %s: wersja %s została przywrócona i zadziała od następnej mapy
+PU_CANCELLED = %s: aktualizacja do %s została anulowana
+PU_LATEST = zainstalowana jest najnowsza wersja
+PU_UNKNOWN = brak informacji o wydaniach
+PU_EXCLUDED = wykluczony w ustawieniu pu_exclude
+PU_OUTDATED = najpierw zaktualizuj PluginUpdater
+PU_CHECKING = Sprawdzanie aktualizacji
+PU_BUSY = Plugin jest zajęty, spróbuj ponownie za kilka sekund
+PU_FAILED = Nie wszystko udało się pobrać, zobacz log AMX Mod X
+PU_NOT_FOUND = %s: nie ma takiego pluginu
+PU_NO_BACKUP = %s: nie ma poprzedniej wersji do przywrócenia
+PU_NO_ACCESS = Nie masz dostępu do tego polecenia
+
+[nl]
+PU_AVAILABLE = %s %s is beschikbaar. Consoleopdracht: amx_plugin_updater
+PU_MAJOR = %s %s is beschikbaar, maar moet handmatig worden geïnstalleerd
+PU_DOWNLOADED = %s %s is gedownload en wordt bij de mapwissel geïnstalleerd
+PU_UPDATED = %s is bijgewerkt naar %s
+PU_NOT_STARTED = %s %s is niet gestart, de vorige versie is teruggezet
+PU_ROLLED_BACK = %s: versie %s is teruggezet en werkt vanaf de volgende map
+PU_CANCELLED = %s: de update naar %s is geannuleerd
+PU_LATEST = de nieuwste versie is geïnstalleerd
+PU_UNKNOWN = geen informatie over uitgaven
+PU_EXCLUDED = uitgesloten in de instelling pu_exclude
+PU_OUTDATED = werk eerst PluginUpdater bij
+PU_CHECKING = Zoeken naar updates
+PU_BUSY = De plugin is bezig, probeer het over enkele seconden opnieuw
+PU_FAILED = Niet alles kon worden gedownload, zie het logboek van AMX Mod X
+PU_NOT_FOUND = %s: deze plugin bestaat niet
+PU_NO_BACKUP = %s: er is geen vorige versie om terug te zetten
+PU_NO_ACCESS = U hebt geen toegang tot deze opdracht
+
+[es]
+PU_AVAILABLE = %s %s está disponible. Comando de consola: amx_plugin_updater
+PU_MAJOR = %s %s está disponible, pero hay que instalarlo a mano
+PU_DOWNLOADED = %s %s está descargado y se instalará al cambiar de mapa
+PU_UPDATED = %s se ha actualizado a %s
+PU_NOT_STARTED = %s %s no se inició, se ha restaurado la versión anterior
+PU_ROLLED_BACK = %s: la versión %s está restaurada y funcionará en el próximo mapa
+PU_CANCELLED = %s: la actualización a %s está cancelada
+PU_LATEST = la última versión está instalada
+PU_UNKNOWN = no hay información sobre versiones publicadas
+PU_EXCLUDED = excluido en el ajuste pu_exclude
+PU_OUTDATED = actualice primero PluginUpdater
+PU_CHECKING = Buscando actualizaciones
+PU_BUSY = El plugin está ocupado, inténtelo de nuevo en unos segundos
+PU_FAILED = No se pudo descargar todo, consulte el registro de AMX Mod X
+PU_NOT_FOUND = %s: no existe ese plugin
+PU_NO_BACKUP = %s: no hay una versión anterior para restaurar
+PU_NO_ACCESS = No tiene acceso a este comando
+
+[bp]
+PU_AVAILABLE = %s %s está disponível. Comando do console: amx_plugin_updater
+PU_MAJOR = %s %s está disponível, mas precisa ser instalado manualmente
+PU_DOWNLOADED = %s %s foi baixado e será instalado na troca de mapa
+PU_UPDATED = %s foi atualizado para %s
+PU_NOT_STARTED = %s %s não iniciou, a versão anterior foi restaurada
+PU_ROLLED_BACK = %s: a versão %s foi restaurada e funcionará no próximo mapa
+PU_CANCELLED = %s: a atualização para %s foi cancelada
+PU_LATEST = a versão mais recente está instalada
+PU_UNKNOWN = sem informações sobre versões publicadas
+PU_EXCLUDED = excluído na configuração pu_exclude
+PU_OUTDATED = atualize primeiro o PluginUpdater
+PU_CHECKING = Procurando atualizações
+PU_BUSY = O plugin está ocupado, tente novamente em alguns segundos
+PU_FAILED = Nem tudo pôde ser baixado, veja o log do AMX Mod X
+PU_NOT_FOUND = %s: esse plugin não existe
+PU_NO_BACKUP = %s: não há versão anterior para restaurar
+PU_NO_ACCESS = Você não tem acesso a este comando
+
+[cz]
+PU_AVAILABLE = %s %s je k dispozici. Příkaz v konzoli: amx_plugin_updater
+PU_MAJOR = %s %s je k dispozici, ale musí se nainstalovat ručně
+PU_DOWNLOADED = %s %s je stažen a nainstaluje se při změně mapy
+PU_UPDATED = %s byl aktualizován na %s
+PU_NOT_STARTED = %s %s se nespustil, předchozí verze byla obnovena
+PU_ROLLED_BACK = %s: verze %s je obnovena a bude fungovat od další mapy
+PU_CANCELLED = %s: aktualizace na %s je zrušena
+PU_LATEST = je nainstalována nejnovější verze
+PU_UNKNOWN = žádné informace o vydáních
+PU_EXCLUDED = vyloučen v nastavení pu_exclude
+PU_OUTDATED = nejprve aktualizujte PluginUpdater
+PU_CHECKING = Hledají se aktualizace
+PU_BUSY = Plugin je zaneprázdněn, zkuste to znovu za několik sekund
+PU_FAILED = Nepodařilo se stáhnout vše, viz log AMX Mod X
+PU_NOT_FOUND = %s: takový plugin neexistuje
+PU_NO_BACKUP = %s: není žádná předchozí verze k obnovení
+PU_NO_ACCESS = K tomuto příkazu nemáte přístup
+
+[fi]
+PU_AVAILABLE = %s %s on saatavilla. Konsolikomento: amx_plugin_updater
+PU_MAJOR = %s %s on saatavilla, mutta se on asennettava käsin
+PU_DOWNLOADED = %s %s on ladattu ja asennetaan kartan vaihtuessa
+PU_UPDATED = %s on päivitetty versioon %s
+PU_NOT_STARTED = %s %s ei käynnistynyt, edellinen versio on palautettu
+PU_ROLLED_BACK = %s: versio %s on palautettu ja toimii seuraavasta kartasta alkaen
+PU_CANCELLED = %s: päivitys versioon %s on peruttu
+PU_LATEST = uusin versio on asennettu
+PU_UNKNOWN = ei tietoja julkaisuista
+PU_EXCLUDED = ohitettu asetuksessa pu_exclude
+PU_OUTDATED = päivitä ensin PluginUpdater
+PU_CHECKING = Etsitään päivityksiä
+PU_BUSY = Lisäosa on varattu, yritä uudelleen muutaman sekunnin kuluttua
+PU_FAILED = Kaikkea ei voitu ladata, katso AMX Mod X -loki
+PU_NOT_FOUND = %s: tällaista lisäosaa ei ole
+PU_NO_BACKUP = %s: ei ole edellistä versiota palautettavaksi
+PU_NO_ACCESS = Sinulla ei ole oikeutta tähän komentoon
+
+[bg]
+PU_AVAILABLE = %s %s е наличен. Команда в конзолата: amx_plugin_updater
+PU_MAJOR = %s %s е наличен, но трябва да се инсталира ръчно
+PU_DOWNLOADED = %s %s е изтеглен и ще се инсталира при смяна на картата
+PU_UPDATED = %s е обновен до %s
+PU_NOT_STARTED = %s %s не стартира, предишната версия е върната
+PU_ROLLED_BACK = %s: версия %s е върната и ще работи от следващата карта
+PU_CANCELLED = %s: обновяването до %s е отменено
+PU_LATEST = инсталирана е най-новата версия
+PU_UNKNOWN = няма информация за издания
+PU_EXCLUDED = изключен в настройката pu_exclude
+PU_OUTDATED = първо обновете PluginUpdater
+PU_CHECKING = Проверка за обновления
+PU_BUSY = Плъгинът е зает, опитайте отново след няколко секунди
+PU_FAILED = Не всичко беше изтеглено, вижте лога на AMX Mod X
+PU_NOT_FOUND = %s: няма такъв плъгин
+PU_NO_BACKUP = %s: няма предишна версия за връщане
+PU_NO_ACCESS = Нямате достъп до тази команда
+
+[ro]
+PU_AVAILABLE = %s %s este disponibil. Comandă în consolă: amx_plugin_updater
+PU_MAJOR = %s %s este disponibil, dar trebuie instalat manual
+PU_DOWNLOADED = %s %s este descărcat și va fi instalat la schimbarea hărții
+PU_UPDATED = %s a fost actualizat la %s
+PU_NOT_STARTED = %s %s nu a pornit, versiunea anterioară a fost restaurată
+PU_ROLLED_BACK = %s: versiunea %s este restaurată și va funcționa de la harta următoare
+PU_CANCELLED = %s: actualizarea la %s este anulată
+PU_LATEST = este instalată cea mai recentă versiune
+PU_UNKNOWN = nu există informații despre versiunile publicate
+PU_EXCLUDED = exclus în setarea pu_exclude
+PU_OUTDATED = actualizați mai întâi PluginUpdater
+PU_CHECKING = Se caută actualizări
+PU_BUSY = Pluginul este ocupat, încercați din nou peste câteva secunde
+PU_FAILED = Nu s-a putut descărca totul, vedeți logul AMX Mod X
+PU_NOT_FOUND = %s: nu există un astfel de plugin
+PU_NO_BACKUP = %s: nu există o versiune anterioară de restaurat
+PU_NO_ACCESS = Nu aveți acces la această comandă
+
+[hu]
+PU_AVAILABLE = %s %s elérhető. Konzolparancs: amx_plugin_updater
+PU_MAJOR = %s %s elérhető, de kézzel kell telepíteni
+PU_DOWNLOADED = %s %s letöltve, pályaváltáskor települ
+PU_UPDATED = %s frissítve erre: %s
+PU_NOT_STARTED = %s %s nem indult el, az előző verzió visszaállítva
+PU_ROLLED_BACK = %s: a(z) %s verzió visszaállítva, a következő pályától működik
+PU_CANCELLED = %s: a frissítés erre: %s megszakítva
+PU_LATEST = a legújabb verzió van telepítve
+PU_UNKNOWN = nincs információ a kiadásokról
+PU_EXCLUDED = kizárva a pu_exclude beállításban
+PU_OUTDATED = először frissítse a PluginUpdatert
+PU_CHECKING = Frissítések keresése
+PU_BUSY = A plugin foglalt, próbálja újra néhány másodperc múlva
+PU_FAILED = Nem sikerült mindent letölteni, lásd az AMX Mod X naplóját
+PU_NOT_FOUND = %s: nincs ilyen plugin
+PU_NO_BACKUP = %s: nincs visszaállítható előző verzió
+PU_NO_ACCESS = Nincs hozzáférése ehhez a parancshoz
+
+[lt]
+PU_AVAILABLE = %s %s jau galima įdiegti. Konsolės komanda: amx_plugin_updater
+PU_MAJOR = %s %s jau išleistas, bet jį reikia įdiegti rankiniu būdu
+PU_DOWNLOADED = %s %s atsisiųstas ir bus įdiegtas keičiantis žemėlapiui
+PU_UPDATED = %s atnaujintas iki %s
+PU_NOT_STARTED = %s %s nepasileido, ankstesnė versija atkurta
+PU_ROLLED_BACK = %s: versija %s atkurta ir veiks nuo kito žemėlapio
+PU_CANCELLED = %s: atnaujinimas iki %s atšauktas
+PU_LATEST = įdiegta naujausia versija
+PU_UNKNOWN = nėra informacijos apie leidimus
+PU_EXCLUDED = išskirtas nustatyme pu_exclude
+PU_OUTDATED = pirmiausia atnaujinkite PluginUpdater
+PU_CHECKING = Ieškoma atnaujinimų
+PU_BUSY = Įskiepis užimtas, bandykite dar kartą po kelių sekundžių
+PU_FAILED = Ne viską pavyko atsisiųsti, žr. AMX Mod X žurnalą
+PU_NOT_FOUND = %s: tokio įskiepio nėra
+PU_NO_BACKUP = %s: nėra ankstesnės versijos, kurią būtų galima atkurti
+PU_NO_ACCESS = Neturite prieigos prie šios komandos
+
+[sk]
+PU_AVAILABLE = %s %s je k dispozícii. Príkaz v konzole: amx_plugin_updater
+PU_MAJOR = %s %s je k dispozícii, ale treba ho nainštalovať ručne
+PU_DOWNLOADED = %s %s je stiahnutý a nainštaluje sa pri zmene mapy
+PU_UPDATED = %s bol aktualizovaný na %s
+PU_NOT_STARTED = %s %s sa nespustil, predchádzajúca verzia bola obnovená
+PU_ROLLED_BACK = %s: verzia %s je obnovená a bude fungovať od ďalšej mapy
+PU_CANCELLED = %s: aktualizácia na %s je zrušená
+PU_LATEST = je nainštalovaná najnovšia verzia
+PU_UNKNOWN = žiadne informácie o vydaniach
+PU_EXCLUDED = vylúčený v nastavení pu_exclude
+PU_OUTDATED = najprv aktualizujte PluginUpdater
+PU_CHECKING = Hľadajú sa aktualizácie
+PU_BUSY = Plugin je zaneprázdnený, skúste to znova o niekoľko sekúnd
+PU_FAILED = Nepodarilo sa stiahnuť všetko, pozrite log AMX Mod X
+PU_NOT_FOUND = %s: taký plugin neexistuje
+PU_NO_BACKUP = %s: nie je žiadna predchádzajúca verzia na obnovenie
+PU_NO_ACCESS = K tomuto príkazu nemáte prístup
+
+[mk]
+PU_AVAILABLE = %s %s е достапен. Команда во конзола: amx_plugin_updater
+PU_MAJOR = %s %s е достапен, но мора да се инсталира рачно
+PU_DOWNLOADED = %s %s е преземен и ќе се инсталира при промена на мапата
+PU_UPDATED = %s е ажуриран на %s
+PU_NOT_STARTED = %s %s не се стартуваше, вратена е претходната верзија
+PU_ROLLED_BACK = %s: верзијата %s е вратена и ќе работи од следната мапа
+PU_CANCELLED = %s: ажурирањето на %s е откажано
+PU_LATEST = инсталирана е најновата верзија
+PU_UNKNOWN = нема информации за изданија
+PU_EXCLUDED = исклучен во поставката pu_exclude
+PU_OUTDATED = прво ажурирајте го PluginUpdater
+PU_CHECKING = Проверка за ажурирања
+PU_BUSY = Плагинот е зафатен, обидете се повторно за неколку секунди
+PU_FAILED = Не се презеде сѐ, видете го логот на AMX Mod X
+PU_NOT_FOUND = %s: нема таков плагин
+PU_NO_BACKUP = %s: нема претходна верзија за враќање
+PU_NO_ACCESS = Немате пристап до оваа команда
+
+[hr]
+PU_AVAILABLE = %s %s je dostupan. Naredba u konzoli: amx_plugin_updater
+PU_MAJOR = %s %s je dostupan, ali ga treba instalirati ručno
+PU_DOWNLOADED = %s %s je preuzet i instalirat će se pri promjeni mape
+PU_UPDATED = %s je ažuriran na %s
+PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
+PU_ROLLED_BACK = %s: verzija %s je vraćena i radit će od sljedeće mape
+PU_CANCELLED = %s: ažuriranje na %s je otkazano
+PU_LATEST = instalirana je najnovija verzija
+PU_UNKNOWN = nema podataka o izdanjima
+PU_EXCLUDED = isključen u postavci pu_exclude
+PU_OUTDATED = najprije ažurirajte PluginUpdater
+PU_CHECKING = Provjera ažuriranja
+PU_BUSY = Plugin je zauzet, pokušajte ponovno za nekoliko sekundi
+PU_FAILED = Nije sve preuzeto, pogledajte zapisnik AMX Mod X-a
+PU_NOT_FOUND = %s: takav plugin ne postoji
+PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
+PU_NO_ACCESS = Nemate pristup ovoj naredbi
+
+[bs]
+PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
+PU_MAJOR = %s %s je dostupan, ali se mora instalirati ručno
+PU_DOWNLOADED = %s %s je preuzet i bit će instaliran pri promjeni mape
+PU_UPDATED = %s je ažuriran na %s
+PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
+PU_ROLLED_BACK = %s: verzija %s je vraćena i radit će od sljedeće mape
+PU_CANCELLED = %s: ažuriranje na %s je otkazano
+PU_LATEST = instalirana je najnovija verzija
+PU_UNKNOWN = nema podataka o izdanjima
+PU_EXCLUDED = isključen u postavci pu_exclude
+PU_OUTDATED = prvo ažurirajte PluginUpdater
+PU_CHECKING = Provjera ažuriranja
+PU_BUSY = Plugin je zauzet, pokušajte ponovo za nekoliko sekundi
+PU_FAILED = Nije sve preuzeto, pogledajte AMX Mod X log
+PU_NOT_FOUND = %s: takav plugin ne postoji
+PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
+PU_NO_ACCESS = Nemate pristup ovoj komandi
+
+[ru]
+PU_AVAILABLE = Доступен %s %s. Команда в консоли: amx_plugin_updater
+PU_MAJOR = Доступен %s %s, но его нужно поставить вручную
+PU_DOWNLOADED = %s %s скачан и будет установлен при смене карты
+PU_UPDATED = Плагин %s обновлён до %s
+PU_NOT_STARTED = %s %s не запустился, прошлая версия возвращена
+PU_ROLLED_BACK = %s: версия %s возвращена и заработает на следующей карте
+PU_CANCELLED = %s: обновление до %s отменено
+PU_LATEST = установлена последняя версия
+PU_UNKNOWN = нет сведений о релизах
+PU_EXCLUDED = исключён в настройке pu_exclude
+PU_OUTDATED = сначала обновите PluginUpdater
+PU_CHECKING = Проверяем обновления
+PU_BUSY = Плагин занят, повторите через несколько секунд
+PU_FAILED = Скачать удалось не всё, подробности в логе AMX Mod X
+PU_NOT_FOUND = %s: такого плагина нет
+PU_NO_BACKUP = %s: нет прошлой версии, которую можно вернуть
+PU_NO_ACCESS = У вас нет доступа к этой команде
+
+[cn]
+PU_AVAILABLE = %s %s 已发布。控制台命令：amx_plugin_updater
+PU_MAJOR = %s %s 已发布，但需要手动安装
+PU_DOWNLOADED = %s %s 已下载，将在更换地图时安装
+PU_UPDATED = %s 已更新到 %s
+PU_NOT_STARTED = %s %s 未能启动，已恢复之前的版本
+PU_ROLLED_BACK = %s：版本 %s 已恢复，将在下一张地图生效
+PU_CANCELLED = %s：到 %s 的更新已取消
+PU_LATEST = 已安装最新版本
+PU_UNKNOWN = 没有发布信息
+PU_EXCLUDED = 已在 pu_exclude 设置中排除
+PU_OUTDATED = 请先更新 PluginUpdater
+PU_CHECKING = 正在检查更新
+PU_BUSY = 插件正忙，请几秒后重试
+PU_FAILED = 部分内容下载失败，请查看 AMX Mod X 日志
+PU_NOT_FOUND = %s：没有这个插件
+PU_NO_BACKUP = %s：没有可恢复的旧版本
+PU_NO_ACCESS = 您无权使用此命令
+
+[al]
+PU_AVAILABLE = %s %s është i disponueshëm. Komanda në konsolë: amx_plugin_updater
+PU_MAJOR = %s %s është i disponueshëm, por duhet instaluar me dorë
+PU_DOWNLOADED = %s %s u shkarkua dhe do të instalohet kur të ndryshojë harta
+PU_UPDATED = %s u përditësua në %s
+PU_NOT_STARTED = %s %s nuk u nis, versioni i mëparshëm u rikthye
+PU_ROLLED_BACK = %s: versioni %s u rikthye dhe do të punojë nga harta tjetër
+PU_CANCELLED = %s: përditësimi në %s u anulua
+PU_LATEST = është instaluar versioni më i ri
+PU_UNKNOWN = nuk ka informacion për versionet e publikuara
+PU_EXCLUDED = i përjashtuar te cilësimi pu_exclude
+PU_OUTDATED = përditësoni së pari PluginUpdater
+PU_CHECKING = Po kontrollohen përditësimet
+PU_BUSY = Plugini është i zënë, provoni përsëri pas disa sekondash
+PU_FAILED = Nuk u shkarkua gjithçka, shihni regjistrin e AMX Mod X
+PU_NOT_FOUND = %s: nuk ka plugin të tillë
+PU_NO_BACKUP = %s: nuk ka version të mëparshëm për t'u rikthyer
+PU_NO_ACCESS = Nuk keni qasje në këtë komandë
+
+[pt]
+PU_AVAILABLE = %s %s está disponível. Comando da consola: amx_plugin_updater
+PU_MAJOR = %s %s está disponível, mas tem de ser instalado manualmente
+PU_DOWNLOADED = %s %s foi transferido e será instalado na mudança de mapa
+PU_UPDATED = %s foi atualizado para %s
+PU_NOT_STARTED = %s %s não arrancou, a versão anterior foi reposta
+PU_ROLLED_BACK = %s: a versão %s foi reposta e funcionará no próximo mapa
+PU_CANCELLED = %s: a atualização para %s foi cancelada
+PU_LATEST = está instalada a versão mais recente
+PU_UNKNOWN = sem informações sobre versões publicadas
+PU_EXCLUDED = excluído na definição pu_exclude
+PU_OUTDATED = atualize primeiro o PluginUpdater
+PU_CHECKING = A procurar atualizações
+PU_BUSY = O plugin está ocupado, tente novamente dentro de alguns segundos
+PU_FAILED = Não foi possível transferir tudo, consulte o registo do AMX Mod X
+PU_NOT_FOUND = %s: esse plugin não existe
+PU_NO_BACKUP = %s: não há versão anterior para repor
+PU_NO_ACCESS = Não tem acesso a este comando

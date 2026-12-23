@@ -1,0 +1,494 @@
+"""Runs PluginUpdater on real servers with a local HTTP server instead of GitHub.
+
+Every scenario gets its own copy of the server, so they run at the same time. The large files are hard links.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WINDOWS = os.name == "nt"
+SCENARIOS = []
+START = 4  # seconds the updater needs for its first check, the script starts after all configs
+MAP = "server changelevel de_dust"
+MAP_BACK = "server changelevel de_dust2"
+CHECK = "server amx_plugin_updater check"
+LIST = "server amx_plugin_updater list"
+
+
+def scenario(function):
+    SCENARIOS.append(function)
+    return function
+
+
+class Handler(SimpleHTTPRequestHandler):
+    """Redirects every request once, like GitHub does."""
+
+    def do_GET(self):
+        if self.path.startswith("/files/"):
+            self.path = self.path.removeprefix("/files")
+            return super().do_GET()
+        self.send_response(302)
+        self.send_header("Location", "/files" + self.path)
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+class Server:
+    def __init__(self, name, args, port, http):
+        self.name, self.args, self.port = name, args, port
+        self.path = args.work / "servers" / name
+        self.web = args.work / "web" / name
+        self.game = self.path / "cstrike"
+        self.amxx = self.game / "addons/amxmodx"
+        self.data = self.amxx / "data/plugin_updater"
+        self.errors, self.plugins, self.console, self.runs = [], [], "", 0
+        self.expected_errors = ()
+
+        shutil.rmtree(self.path, ignore_errors=True)
+        shutil.rmtree(self.web, ignore_errors=True)
+        self.web.mkdir(parents=True)
+        # Only the large files that the server just reads are shared
+        shared = lambda a, b: os.link(a, b) if Path(a).suffix in (".bsp", ".wad", ".mdl", ".wav", ".spr") else shutil.copy2(a, b)
+        shutil.copytree(args.server, self.path, copy_function=shared)
+        shutil.rmtree(self.amxx / "logs", ignore_errors=True)
+        (self.amxx / "logs").mkdir()
+
+        (self.game / "server.cfg").write_text("mp_timelimit 0\n")
+        (self.game / "test_url.txt").write_text(f"{http}/{name}")
+        (self.amxx / "configs/modules.ini").write_text("fakemeta\n")
+        shutil.copy2(ROOT / "addons/amxmodx/data/lang/plugin_updater.txt", self.amxx / "data/lang")
+        self.install("driver", args.tests / "driver.amxx")
+        self.install("plugin_updater", args.tests / "plugin_updater.amxx")
+
+    def install(self, name, source, lang=None):
+        shutil.copy2(source, self.amxx / f"plugins/{name}.amxx")
+        if lang is not None:
+            self.lang(name).write_text(f"[en]\nSAMPLE_TEXT = {lang}\n")
+        if name not in self.plugins:
+            self.plugins.append(name)
+
+    def sample(self, name, version="1.0.0", lang="old"):
+        self.install(name, self.args.tests / f"sample_{version}.amxx", lang)
+
+    def lang(self, name):
+        return self.amxx / f"data/lang/{name}.txt"
+
+    def release(self, name, version, build=None, change=None, files=("amxx", "txt")):
+        """Publishes a release. The change function may spoil the manifest or the files."""
+        repository = self.web / name.replace("_", "-") / "releases"
+        assets = {f"{name}.amxx": Path(build or self.args.tests / f"sample_{version}.amxx").read_bytes()}
+        if "txt" in files:
+            assets[f"{name}.txt"] = b"[en]\nSAMPLE_TEXT = new\n"
+        directories = {"amxx": "plugins", "txt": "data/lang"}
+        manifest = {"schema": 1, "plugin": name, "version": version, "files": [
+            {"path": f"{directories[asset.split('.')[1]]}/{asset}", "asset": asset, "size": len(data),
+             "sha256": hashlib.sha256(data).hexdigest()} for asset, data in assets.items()]}
+        if change:
+            change(manifest, assets)
+        for directory in (repository / "latest/download", repository / f"download/v{version}"):
+            shutil.rmtree(directory, ignore_errors=True)
+            directory.mkdir(parents=True)
+            text = manifest if isinstance(manifest, str) else json.dumps(manifest, indent=2)
+            (directory / "manifest.json").write_text(manifest.get("raw", text) if isinstance(manifest, dict) else text)
+        for asset, data in assets.items():
+            (repository / f"download/v{version}" / asset).write_bytes(data)
+
+    def config(self, **cvars):
+        directory = self.amxx / "configs/plugins"
+        directory.mkdir(exist_ok=True)
+        (directory / "plugin_updater.cfg").write_text("".join(f'{name} "{value}"\n' for name, value in cvars.items()))
+
+    def run(self, *script, kill_when=None, limit=100):
+        """Starts the server and runs the script. With kill_when the server dies as soon as the function returns True."""
+        (self.game / "test_script.txt").write_text("\n".join(script) + "\n")
+        plugins = [f"{name}.amxx debug" for name in self.plugins]
+        (self.amxx / "configs/plugins.ini").write_text("\n".join(plugins) + "\n")
+
+        options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 16 +map de_dust2"
+        log = self.path / f"output{self.runs}.txt"
+        # On Windows the text goes to the console window, but the engine writes it to this file too
+        console = self.path / "qconsole.log"
+        console.unlink(missing_ok=True)
+        self.runs += 1
+        if WINDOWS:
+            info = subprocess.STARTUPINFO()
+            info.dwFlags, info.wShowWindow = subprocess.STARTF_USESHOWWINDOW, 0
+            process = subprocess.Popen(rf"cmd /c .\hlds.exe {options} > {log.name} 2>&1", cwd=self.path, startupinfo=info,
+                                       creationflags=subprocess.CREATE_NEW_CONSOLE)
+        else:
+            environment = {**os.environ, "LD_LIBRARY_PATH": ".", "HOME": str(self.args.work / "home")}
+            process = subprocess.Popen(["./hlds_linux", *options.split()], cwd=self.path, env=environment,
+                                       stdin=subprocess.DEVNULL, stdout=log.open("wb"), stderr=subprocess.STDOUT)
+        end = time.monotonic() + limit
+        while process.poll() is None:
+            killed = kill_when and kill_when()
+            if killed or time.monotonic() > end:
+                if WINDOWS:
+                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+                else:
+                    process.kill()
+                process.wait()
+                self.check(killed, "the server stops by itself")
+                break
+            time.sleep(0.1)
+        self.console += (console if console.exists() else log).read_text("utf-8", "replace")
+
+    # Results
+
+    def check(self, passed, text):
+        if not passed:
+            self.errors.append(text)
+
+    def text(self, path):
+        path = self.game / path
+        return path.read_text("utf-8", "replace") if path.exists() else ""
+
+    def log(self):
+        return "".join(p.read_text("utf-8", "replace") for p in sorted((self.amxx / "logs").glob("L*.log")))
+
+    def logged(self, text):
+        self.check(text in self.log(), f"log has: {text}")
+
+    def not_logged(self, text):
+        self.check(text not in self.log(), f"log does not have: {text}")
+
+    def printed(self, text):
+        self.check(text in self.console, f"console has: {text}")
+
+    def started(self, name, *versions):
+        """Checks which versions ran, one for every map."""
+        lines = [line.split(" ", 1)[1] for line in self.text("sample.log").splitlines() if line.split(" ")[0] == name]
+        self.check(lines == list(versions), f"{name} started as {list(versions)}, got {lines}")
+
+    def is_installed(self, name, version, lang):
+        source = self.args.tests / f"sample_{version}.amxx"
+        self.check((self.amxx / f"plugins/{name}.amxx").read_bytes() == source.read_bytes(), f"{name}.amxx is {version}")
+        self.check(f"SAMPLE_TEXT = {lang}" in self.lang(name).read_text(), f"{name}.txt is {lang}")
+
+    def state(self, name=None):
+        state = json.loads((self.data / "state.json").read_text("utf-8"))
+        return state["plugins"].get(name, {}) if name else state
+
+    def finish(self):
+        for path in (self.amxx / "logs").glob("error_*.log"):
+            for line in path.read_text("utf-8", "replace").splitlines():
+                noise = "Start of error session" in line or "Info (map" in line
+                self.check(noise or any(text in line for text in self.expected_errors), f"no errors in the log: {line}")
+        self.check("rror" not in "".join(l for l in self.log().splitlines() if "Run time" in l), "no run time errors")
+
+
+@scenario
+def reports_only_by_default(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.run(f"wait {START}", "bot l say hello", "wait 3", LIST, MAP, f"wait {START}")
+    s.started("pu_sample", "1.0.0 old", "1.0.0 old")
+    s.is_installed("pu_sample", "1.0.0", "old")
+    s.logged("pu_sample: 1.1.0 is available, installed 1.0.0")
+    s.not_logged("is downloaded")
+    s.check("\x01[\x04PluginUpdater\x01] \x03pu_sample 1.1.0 is available. Console command: amx_plugin_updater" in s.text("chat.log"), "an admin sees the update in the chat")
+    s.printed("pu_sample 1.0.0: pu_sample 1.1.0 is available")
+    config = s.text("addons/amxmodx/configs/plugins/plugin_updater.cfg")
+    for line in ('pu_check_interval "24"', 'pu_auto_install "0"', 'pu_exclude ""', 'pu_access "l"', 'pu_tag "PluginUpdater"'):
+        s.check(line in config, f"config has {line}")
+    s.check(abs(s.state()["last_check"] - time.time()) < 120, "the time of the check is saved")
+    s.check(s.log().count("1.1.0 is available") == 1, "the next map does not check again")
+
+
+@scenario
+def installs_and_rolls_back(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.config(pu_auto_install=1)
+    s.run(f"wait {START}", MAP, f"wait {START}", "bot l say hello", "wait 3", "server amx_plugin_updater rollback pu_sample",
+          "server amx_plugin_updater rollback pu_sample", MAP_BACK, f"wait {START}", "server amx_plugin_updater install all", "wait 3")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.0.0 old")
+    s.is_installed("pu_sample", "1.0.0", "old")
+    s.logged("1.0.0 is replaced with 1.1.0, requested by the automatic check")
+    s.logged("pu_sample: 1.1.0 has started, 1.0.0 is kept for a rollback")
+    s.logged("pu_sample: 1.1.0 is rolled back to 1.0.0 by the server console")
+    s.check("pu_sample is updated to 1.1.0" in s.text("chat.log"), "an admin is told about the installed update")
+    s.printed("pu_sample: version 1.0.0 is restored and will work on the next map")
+    s.printed("pu_sample: there is no previous version to restore")
+    s.check(s.log().count("is downloaded") == 1, "a version that was rolled back is not installed with all")
+
+    s.run(f"wait {START}", "server amx_plugin_updater install pu_sample", "wait 3", MAP, f"wait {START}")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.0.0 old", "1.0.0 old", "1.1.0 new")
+    s.is_installed("pu_sample", "1.1.0", "new")
+    s.logged("requested by the server console")
+
+
+@scenario
+def leaves_other_versions_alone(s):
+    s.config(pu_auto_install=1, pu_exclude="other pu_excluded.amxx")
+    s.sample("pu_same", "1.1.0")
+    s.release("pu_same", "1.1.0")
+    s.sample("pu_dev", "1.1.0-dev")
+    s.release("pu_dev", "1.1.0")
+    s.sample("pu_older", "1.1.0")
+    s.release("pu_older", "1.0.0")
+    s.sample("pu_major")
+    s.release("pu_major", "2.0.0")
+    s.sample("pu_excluded")
+    s.release("pu_excluded", "1.1.0")
+    s.sample("pu_no_release")
+    s.run(f"wait {START}", *(f"server amx_plugin_updater install {name}" for name in ("pu_excluded", "unknown", "../admin")),
+          "server amx_plugin_updater install pu_major", "wait 3", LIST, "bot l say hello", "wait 3", MAP, f"wait {START}")
+    for name, version in {"pu_same": "1.1.0", "pu_dev": "1.1.0-dev", "pu_older": "1.1.0", "pu_major": "1.0.0", "pu_excluded": "1.0.0"}.items():
+        s.is_installed(name, version, "old")
+    s.not_logged("is downloaded")
+    s.not_logged("pu_excluded:")
+    s.logged("pu_no_release: the latest release has no manifest.json")
+    for text in ("pu_major 1.0.0: pu_major 2.0.0 is available, but it has to be installed by hand", "/pu-major/releases",
+                 "pu_same 1.1.0: the latest version is installed", "pu_dev 1.1.0+a1b2c3d: the latest version is installed",
+                 "pu_older 1.1.0: the latest version is installed", "pu_excluded 1.0.0: excluded in the pu_exclude setting",
+                 "pu_no_release 1.0.0: no information about releases", "unknown: there is no such plugin", "../admin: there is no such plugin"):
+        s.printed(text)
+    s.check("pu_major 2.0.0 is available, but" in s.text("chat.log"), "an admin sees the major version in the chat")
+
+
+@scenario
+def refuses_bad_releases(s):
+    def files(index, **values):
+        return lambda manifest, assets: manifest["files"][index].update(values)
+
+    def damage(extension):
+        def change(manifest, assets):
+            name = next(n for n in assets if n.endswith(extension))
+            assets[name] = assets[name][:-1] + b"?"
+        return change
+
+    cases = {
+        "wrong_plugin_hash": (damage("amxx"), "has a wrong SHA-256"),
+        "wrong_lang_hash": (damage("txt"), "has a wrong SHA-256"),
+        "no_hash": (files(0, sha256=""), "has a wrong SHA-256"),
+        "wrong_size": (files(1, size=1), "has a wrong size"),
+        "missing_file": (lambda m, a: a.pop("missing_file.txt"), "download failed: HTTP 404"),
+        "other_plugin": (files(0, path="plugins/admin.amxx"), "a file that is not allowed: plugins/admin.amxx"),
+        "config_file": (files(1, path="configs/users.ini"), "a file that is not allowed: configs/users.ini"),
+        "parent_path": (files(0, path="plugins/../../../server.cfg"), "a file that is not allowed: plugins/../../../server.cfg"),
+        "other_asset": (files(0, asset="../../x.amxx"), "a file that is not allowed"),
+        "twice": (lambda m, a: m["files"].append(m["files"][0]), "a file that is not allowed"),
+        "extra_file": (lambda m, a: m["files"].append({"path": "plugins/evil.amxx", "asset": "evil.amxx", "size": 1, "sha256": ""}), "a file that is not allowed: plugins/evil.amxx"),
+        "no_plugin": (lambda m, a: m["files"].pop(0), "does not contain the plugin"),
+        "other_name": (lambda m, a: m.update(plugin="admin"), "manifest.json is not valid"),
+        "bad_version": (lambda m, a: m.update(version="1.1.0/../../x"), "manifest.json is not valid"),
+        "dev_version": (lambda m, a: m.update(version="1.1.0+a1b2c3d"), "manifest.json is not valid"),
+        "new_schema": (lambda m, a: m.update(schema=2), "unknown format, update PluginUpdater first"),
+        "not_json": (lambda m, a: m.update(raw="<html>"), "manifest.json is not valid"),
+        "too_long": (lambda m, a: m.update(raw=json.dumps({**m, "x": "x" * 9000})), "manifest.json is not valid"),
+    }
+    s.config(pu_auto_install=1)
+    before = {}
+    for name, (change, _) in cases.items():
+        s.sample(name)
+        s.release(name, "1.1.0", change=change)
+    everything = lambda: {str(p): p.read_bytes() for d in ("plugins", "configs", "data/lang") for p in (s.amxx / d).rglob("*") if p.is_file() and p.name not in ("plugins.ini", "slot32.ini", "cmdaccess.ini")}
+    before = everything()
+    s.run(f"wait {START}", "wait 3", LIST, MAP, f"wait {START}")
+    s.check(everything() == before, "no file is changed")
+    for name, (_, text) in cases.items():
+        s.check(any(f"{name}: " in line and text in line for line in s.log().splitlines()), f"log has: {name}: {text}")
+        s.started(name, "1.0.0 old", "1.0.0 old")
+    s.not_logged("is downloaded")
+    s.printed("new_schema 1.0.0: update PluginUpdater first")
+    s.check(not list((s.data / "backup").iterdir()), "nothing was backed up")
+
+
+@scenario
+def restores_versions_that_do_not_start(s):
+    s.expected_errors = ("pu_fails", "pu_missing", "broken on purpose", "is setting itself as failed", "pu_sample_missing_native", "plugin_init", "forced exit")
+    s.config(pu_auto_install=1)
+    broken = {"pu_fails": "sample_fails.amxx", "pu_missing": "sample_missing-native.amxx", "pu_lies": "sample_1.0.0.amxx"}
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    for name, build in broken.items():
+        s.sample(name)
+        s.release(name, "1.1.0", s.args.tests / build)
+    s.run(f"wait {START}", MAP, f"wait {START}", "bot l say hello", "wait 3", LIST, "server amx_plugin_updater install all", "wait 3", MAP_BACK, f"wait {START}")
+    for name in broken:
+        s.is_installed(name, "1.0.0", "old")
+        s.logged(f"{name}: 1.1.0 is rejected: the new version did not start")
+        s.logged(f"{name}: 1.0.0 is restored and will work from the next map")
+        s.check(s.log().count(f"{name}: 1.1.0 is downloaded") == 1, f"{name} is not installed again")
+    s.started("pu_missing", "1.0.0 old", "1.0.0 old")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.1.0 new")
+    s.run(f"wait {START}", "bot l say hello", "wait 3", LIST)
+    s.check("pu_fails 1.1.0 did not start, the previous version is restored" in s.text("chat.log"), "an admin is told about the failure")
+
+
+@scenario
+def restores_after_a_crash(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.config(pu_auto_install=1)
+    s.run(f"wait {START}", MAP, "wait 60", kill_when=lambda: "1.1.0 new" in s.text("sample.log"))
+    s.logged("1.0.0 is replaced with 1.1.0")
+    s.not_logged("has started")
+    s.run(f"wait {START}", MAP, f"wait {START}")
+    s.logged("pu_sample: 1.1.0 is rejected: the server stopped while the map was starting")
+    s.is_installed("pu_sample", "1.0.0", "old")
+    # The files are restored when the new version is already in memory, it is gone on the next map
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.1.0 old", "1.0.0 old")
+
+
+@scenario
+def recovers_an_interrupted_installation(s):
+    s.sample("pu_sample", "1.1.0", "new")
+    s.release("pu_sample", "1.1.0")
+    for directory in ("download", "backup"):
+        (s.data / directory).mkdir(parents=True)
+    # The server died after the first of the two files, and while the state file was being replaced
+    shutil.copy2(s.args.tests / "sample_1.0.0.amxx", s.data / "backup/pu_sample.amxx")
+    s.lang("pu_sample").write_text("[en]\nSAMPLE_TEXT = old\n")
+    state = {"last_check": int(time.time()), "plugins": {"pu_sample": {"stage": "installing", "target": "1.1.0", "previous": "1.0.0", "files": 3}}}
+    (s.data / "state.json").write_text('{"last_ch')
+    (s.data / "state.old").write_text(json.dumps(state))
+    s.run(f"wait {START}", MAP, f"wait {START}")
+    s.logged("pu_sample: the installation was interrupted")
+    s.started("pu_sample", "1.1.0 old", "1.0.0 old")
+    s.is_installed("pu_sample", "1.0.0", "old")
+
+
+@scenario
+def checks_access(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.config(pu_check_interval=0)
+    install = "amx_plugin_updater install pu_sample"
+    s.run(f"wait {START}", f"bot z {install}", "wait 2", f"bot abcd {install}", "wait 2", "server pu_access \"\"", f"bot l {install}", "wait 2",
+          "server echo ACCESS CHECKED", "server amx_plugin_updater", "server amx_plugin_updater install", "server amx_plugin_updater list",
+          "server pu_access l", f"bot l {install}", CHECK, "wait 3", MAP, f"wait {START}")
+    s.printed("pu_sample 1.0.0: no information about releases")
+    s.printed("amx_plugin_updater <check | list | install <name or all> | rollback <name>>")
+    s.check(s.log().count("is available") <= 2 and s.log().count("is downloaded") == 1, "only the admin with the flag starts the installation")
+    s.logged("Bot <BOT>")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new")
+
+
+@scenario
+def respects_settings_changed_after_the_download(s):
+    s.config(pu_auto_install=1)
+    for name in ("pu_switched_off", "pu_cancelled"):
+        s.sample(name)
+        s.release(name, "1.1.0")
+    s.run(f"wait {START}", LIST, "server amx_plugin_updater rollback pu_cancelled", "server pu_auto_install 0", MAP, f"wait {START}",
+          "server pu_auto_install 0")  # the config has turned it on again
+    s.printed("pu_switched_off 1.1.0 is downloaded and will be installed when the map changes")
+    s.printed("pu_cancelled: the update to 1.1.0 is cancelled")
+    for name in ("pu_switched_off", "pu_cancelled"):
+        s.is_installed(name, "1.0.0", "old")
+
+
+@scenario
+def retries_after_a_network_failure(s):
+    s.sample("pu_sample")
+    (s.game / "test_url.txt").write_text("http://127.0.0.1:9/closed")
+    s.run(f"wait {START}", CHECK, "wait 5")
+    s.logged("pu_sample: download failed:")
+    s.printed("Not everything could be downloaded, see the AMX Mod X log")
+    left = s.state()["last_check"] + 24 * 3600 - time.time()
+    s.check(3400 < left < 3700, f"the next check is in an hour, not in {left:.0f} seconds")
+
+
+@scenario
+def waits_for_the_map_with_the_plugin(s):
+    s.sample("pu_sample")
+    s.plugins.remove("pu_sample")
+    (s.amxx / "configs/maps").mkdir(exist_ok=True)
+    (s.amxx / "configs/maps/plugins-de_dust2.ini").write_text("pu_sample.amxx debug\n")
+    s.release("pu_sample", "1.1.0", files=("amxx",))
+    s.config(pu_auto_install=1)
+    s.run(f"wait {START}", MAP, f"wait {START}", MAP_BACK, f"wait {START}")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 old")
+    s.logged("pu_sample: 1.1.0 has started")
+    s.not_logged("rejected")
+    s.is_installed("pu_sample", "1.1.0", "old")
+
+
+@scenario
+def updates_itself_only_by_command(s):
+    version = subprocess.run(["bash", "ci/version.sh"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip().split("+")[0]
+    following = version.rpartition(".")[0] + ".999"
+    build = s.args.tests / "plugin_updater_next.amxx"
+    lang = ROOT / "addons/amxmodx/data/lang/plugin_updater.txt"
+    s.release("plugin_updater", following, build, files=("amxx",))
+    s.config(pu_auto_install=1)
+    s.run(f"wait {START}", "server echo NOT YET", MAP, f"wait {START}", "server amx_plugin_updater install plugin_updater", "wait 3", MAP_BACK, f"wait {START}", LIST)
+    s.check(s.log().count("is downloaded") == 1, "the automatic check does not install it")
+    # A development build has a longer version than the source
+    s.check(re.search(rf"plugin_updater: {version}\S* is replaced with {following}, requested by the server console", s.log()), "the command installs it")
+    s.check(re.search(rf"plugin_updater: {following} has started, {version}\S* is kept for a rollback", s.log()), "the new version confirms itself")
+    s.printed(f"plugin_updater {following}: the latest version is installed")
+    s.check((s.amxx / "plugins/plugin_updater.amxx").read_bytes() == build.read_bytes(), "the new file is in place")
+    s.check(s.lang("plugin_updater").read_bytes() == lang.read_bytes(), "the language file is untouched")
+
+
+@scenario
+def release_file_talks_to_github(s):
+    """The only test that uses the network: the real file, the real address and the certificate check."""
+    s.install("plugin_updater", s.args.plugins / "plugin_updater.amxx")
+    s.sample("pu_sample")
+    s.run(f"wait {START}", CHECK, "wait 15", LIST, "wait 1")
+    s.logged("pu_sample: the latest release has no manifest.json")
+    s.not_logged("download failed")
+    s.printed("pu_sample 1.0.0: no information about releases")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--server", type=Path, default=ROOT / "build/server", help="server with Metamod, AMX Mod X and AmxxEasyHttp")
+    parser.add_argument("--plugins", type=Path, default=ROOT / "build/plugins")
+    parser.add_argument("--tests", type=Path, default=ROOT / "build/tests")
+    parser.add_argument("--work", type=Path, default=ROOT / "build", help="where to put the copies of the server")
+    parser.add_argument("--port", type=int, default=27200)
+    parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 8))
+    parser.add_argument("names", nargs="*", help="scenarios to run, all by default")
+    args = parser.parse_args()
+    args.server, args.plugins, args.tests, args.work = (p.resolve() for p in (args.server, args.plugins, args.tests, args.work))
+
+    (args.work / "web").mkdir(parents=True, exist_ok=True)
+    web = ThreadingHTTPServer(("127.0.0.1", 0), lambda *a: Handler(*a, directory=str(args.work / "web")))
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    http = f"http://127.0.0.1:{web.server_address[1]}"
+
+    def run(item):
+        index, function = item
+        server = Server(function.__name__, args, args.port + index, http)
+        try:
+            function(server)
+            server.finish()
+        except Exception as error:
+            server.errors.append(f"{type(error).__name__}: {error}")
+        return function.__name__, server
+
+    chosen = [f for f in SCENARIOS if not args.names or f.__name__ in args.names]
+    failed = 0
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for future in as_completed([pool.submit(run, item) for item in enumerate(chosen)]):
+            name, server = future.result()
+            print("FAIL" if server.errors else "PASS", name, flush=True)
+            for error in server.errors:
+                print("    expected:", error)
+            if server.errors:
+                failed += 1
+                print("    files:", server.path)
+    print(f"{len(chosen) - failed} of {len(chosen)} passed")
+    sys.exit(bool(failed or not chosen))
+
+
+if __name__ == "__main__":
+    main()

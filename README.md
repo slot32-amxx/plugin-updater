@@ -1,0 +1,98 @@
+# PluginUpdater
+
+[![Download](https://img.shields.io/github/v/release/slot32-amxx/plugin-updater?label=download&color=ffb000)](https://github.com/slot32-amxx/plugin-updater/releases/latest)
+[![AMX Mod X](https://img.shields.io/badge/AMX%20Mod%20X-1.9%20%7C%201.10-555)](#requirements)
+[![Translations](https://img.shields.io/endpoint?url=https%3A%2F%2Fslot32-amxx.github.io%2Fpluginupdater%2Ftranslations.json)](addons/amxmodx/data/lang/plugin_updater.txt)
+[![Build](https://github.com/slot32-amxx/plugin-updater/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/slot32-amxx/plugin-updater/actions/workflows/build.yml)
+[![Downloads](https://img.shields.io/github/downloads/slot32-amxx/plugin-updater/total?label=downloads&color=555)](https://github.com/slot32-amxx/plugin-updater/releases)
+
+AMX Mod X plugin for Counter-Strike 1.6 that checks for new versions of the [Slot32](https://slot32-amxx.github.io) plugins and installs them.
+
+## Features
+
+- Finds the installed Slot32 plugins and tells the admins about new versions
+- By default it only reports, updates are installed by a command or by a setting
+- Installs updates when the map changes, no server restart is needed
+- Checks the size and SHA-256 of every downloaded file
+- Keeps the previous version and restores it if the new one does not start
+
+## Requirements
+
+- [ReHLDS](https://github.com/rehlds/ReHLDS)
+- [ReGameDLL_CS](https://github.com/rehlds/ReGameDLL_CS)
+- [Metamod-r](https://github.com/rehlds/Metamod-R)
+- [AMX Mod X](https://www.amxmodx.org/downloads-new.php) 1.9 or 1.10 with the `json` module, which is included
+- [AmxxEasyHttp](https://github.com/Next21Team/AmxxEasyHttp/releases) 1.5.0, a module for downloads over HTTPS. Some hosting providers do not allow third-party modules
+
+## Installation
+
+1. Download the archive of AmxxEasyHttp for the system of your server and extract it into the `cstrike` directory. The file `data/amxx_easy_http_cacert.pem` from the archive is needed too: it is used to check HTTPS certificates.
+2. Download `plugin_updater-<version>.zip` from the [releases page](https://github.com/slot32-amxx/plugin-updater/releases) and extract it into the `cstrike` directory.
+3. Add this line to `addons/amxmodx/configs/plugins.ini`. Above the other Slot32 plugins it can also restore an update that crashes the server while a map is loading:
+
+    ```
+    plugin_updater.amxx
+    ```
+
+4. Change the map or restart the server.
+
+To try changes that are not released yet, take the [development build](https://github.com/slot32-amxx/plugin-updater/releases/tag/dev). It is for testing, not for a normal server.
+
+## Commands
+
+The command works in the console of the server and of the admins with a flag from `pu_access`.
+
+| Command | Description |
+| --- | --- |
+| `amx_plugin_updater check` | Check for updates now |
+| `amx_plugin_updater list` | Show the plugins, their versions and updates |
+| `amx_plugin_updater install <name or all>` | Download an update and install it when the map changes |
+| `amx_plugin_updater rollback <name>` | Cancel a downloaded update or restore the previous version from the next map |
+
+The name is the name of the file without `.amxx`, for example `resetscore`.
+
+## Configuration
+
+The plugin creates `addons/amxmodx/configs/plugins/plugin_updater.cfg` on the first start. Changes take effect after a map change.
+
+| Cvar | Default | Description |
+| --- | --- | --- |
+| `pu_check_interval` | `24` | Hours between two checks for updates, `0` to check only by the command |
+| `pu_auto_install` | `0` | Install updates without asking: `1` to install, `0` to only report them |
+| `pu_exclude` | empty | Plugins to leave alone, separated by spaces |
+| `pu_access` | `l` | Flags of the admins who see the messages and may use the command. Empty for the server console only |
+| `pu_tag` | `PluginUpdater` | Tag before the messages, up to 31 bytes. Empty for no tag |
+
+An existing config is never overwritten. To get cvars added by a newer version, delete the file or add them by hand.
+
+### What it changes on the server
+
+- Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, the old file stays in the backup.
+- A version with a new first number needs manual steps, so it is only reported.
+- A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
+- PluginUpdater installs its own updates only by the command. If its new version does not start, copy the old files back by hand.
+- Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`. All actions are written to the AMX Mod X log.
+
+Files are downloaded only from [github.com/slot32-amxx](https://github.com/slot32-amxx), the address cannot be changed. No information about the server is collected.
+
+## Console message
+
+Once in 5 minutes the players get one line in their console with a link to this project. It is shared by all Slot32 plugins on the server. To change the interval or turn it off, edit `addons/amxmodx/configs/slot32.ini`:
+
+```ini
+console_ad = 0
+```
+
+## Translations
+
+All messages are in `addons/amxmodx/data/lang/plugin_updater.txt`. Corrections and new languages are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
+
+## Building
+
+Builds, tests and releases are automated, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+`slot32.inc` in `addons/amxmodx/scripting/include` is a temporary copy of a draft. It will be replaced with a pinned release of `slot32-inc` before the first release of this plugin.
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2026 Roman Kelesidis ([belomaxorka](https://github.com/belomaxorka))
