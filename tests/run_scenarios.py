@@ -70,7 +70,7 @@ class Server:
 
         (self.game / "server.cfg").write_text("mp_timelimit 0\n")
         (self.game / "test_url.txt").write_text(f"{http}/{name}")
-        (self.amxx / "configs/modules.ini").write_text("fakemeta\n")
+        (self.amxx / "configs/modules.ini").write_text("fakemeta\nreapi\n")
         shutil.copy2(ROOT / "addons/amxmodx/data/lang/plugin_updater.txt", self.amxx / "data/lang")
         self.install("driver", args.tests / "driver.amxx")
         self.install("plugin_updater", args.tests / "plugin_updater_local.amxx")
@@ -119,7 +119,7 @@ class Server:
         plugins = [f"{name}.amxx{' debug' if self.debug else ''}" for name in self.plugins]
         (self.amxx / "configs/plugins.ini").write_text("\n".join(plugins) + "\n")
 
-        options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 16 +map de_dust2"
+        options = f"-console -condebug -game cstrike -insecure -nomaster -port {self.port} +ip 127.0.0.1 +sv_lan 1 +maxplayers 32 +map de_dust2"
         log = self.path / f"output{self.runs}.txt"
         # On Windows the text goes to the console window, but the engine writes it to this file too
         consoles = [self.path / "qconsole.log", self.game / "qconsole.log"]
@@ -452,6 +452,33 @@ def updates_itself_only_by_command(s):
     s.printed(f"plugin_updater {following}: the latest version is installed")
     s.check((s.amxx / "plugins/plugin_updater.amxx").read_bytes() == build.read_bytes(), "the new file is in place")
     s.check(s.lang("plugin_updater").read_bytes() == lang.read_bytes(), "the language file is untouched")
+
+
+@scenario
+def works_for_an_admin_in_any_state(s):
+    states = {"t": (1, 1), "ct": (2, 1), "spectator": (3, 0), "dead": (2, 0), "none": (0, 0)}
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.run(f"wait {START}", *(f"player {state} amx_plugin_updater rollback used_by_{state}" for state in states), "wait 4")
+    for state, (team, alive) in states.items():
+        s.logged(f"TEST {state}: team {team}, alive {alive}")
+        s.check(f"used_by_{state}: there is no such plugin" in s.text("admin_console.log"), f"{state} can use the command")
+    s.check(s.text("chat.log").count("pu_sample 1.1.0 is available") == len(states), "everyone gets the message")
+
+
+@scenario
+def tells_only_admins_on_a_full_server(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    # The admin leaves before the message is due. First a player without access takes the slot, then another admin
+    s.run(f"wait {START}", "bot l say hello", "server kick Bot", "bot z say hello", "wait 4",
+          "server kick Bot", "bot l say hello", "server kick Bot", "bot l say hello", "wait 4",
+          "fill 30", "bot l amx_plugin_updater list", "wait 4")
+    s.check(s.log().count("TEST Bot is in slot 1\n") == 4, "the new players take the same slot")
+    s.logged("TEST Bot is in slot 32")
+    messages = s.text("chat.log").count("pu_sample 1.1.0 is available")
+    s.check(messages == 2, f"the admins in the first and in the last slot get one message each, not {messages} in total")
+    s.check("pu_sample 1.0.0: pu_sample 1.1.0 is available" in s.text("admin_console.log"), "the admin in the last slot can use the command")
 
 
 @scenario

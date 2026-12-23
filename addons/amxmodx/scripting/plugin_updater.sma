@@ -1,5 +1,8 @@
+// PluginUpdater: checks for new versions of the Slot32 plugins and installs them
+// https://slot32-amxx.github.io/pluginupdater/
+//
 // Copyright (c) 2026 Roman Kelesidis (belomaxorka)
-// Released under the MIT License: https://github.com/slot32-amxx/plugin-updater/blob/main/LICENSE
+// MIT License: https://github.com/slot32-amxx/plugin-updater/blob/main/LICENSE
 
 #include <amxmodx>
 #include <amxmisc>
@@ -119,13 +122,12 @@ public plugin_init()
 	register_dictionary("plugin_updater.txt");
 	register_concmd("amx_plugin_updater", "CmdUpdater", -1, COMMAND_USAGE);
 
-	s32_create_tag_cvar("pu_tag", PLUGIN_NAME);
+	s32_init("pu_tag", PLUGIN_NAME);
 	bind_pcvar_num(create_cvar("pu_check_interval", "24", _, "Hours between two checks for updates, 0 to check only by the command", true, 0.0, true, 8760.0), g_iCheckInterval);
 	bind_pcvar_num(create_cvar("pu_auto_install", "0", _, "Install updates without asking: 1 to install, 0 to only report them", true, 0.0, true, 1.0), g_bAutoInstall);
 	bind_pcvar_string(create_cvar("pu_exclude", "", _, "Plugins to leave alone, separated by spaces, for example resetscore"), g_szExclude, charsmax(g_szExclude));
 	bind_pcvar_string(create_cvar("pu_access", "l", _, "Flags of the admins who see the messages and may use the command, empty for the server console only"), g_szAccess, charsmax(g_szAccess));
 	AutoExecConfig(true, "plugin_updater");
-	s32_start_ad();
 
 	g_tUpdated = TrieCreate();
 }

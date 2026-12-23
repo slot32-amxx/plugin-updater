@@ -1,9 +1,12 @@
 // Runs the commands from test_script.txt one after another. The position survives a map change
 //   wait <seconds>             do nothing
 //   server <command>           run a command in the server console
-//   bot <flags or -> <command> run a command on behalf of a new bot with these admin flags
+//   bot <flags> <command>      run a command on behalf of a new bot with these admin flags
+//   player <state> <command>   the same for an admin who is a t, ct, spectator, dead or none (without a team)
+//   fill <count>               connect bots without access
 #include <amxmodx>
 #include <fakemeta>
+#include <reapi>
 
 #pragma semicolon 1
 
@@ -45,7 +48,25 @@ public RunNext()
 	}
 	else if (equal(szAction, "bot"))
 	{
-		RunByBot(szRest);
+		new szFlags[32];
+		strtok2(szRest, szFlags, charsmax(szFlags), szRest, charsmax(szRest), ' ', TRIM_FULL);
+		RunCommand(CreateBot("Bot", szFlags), szRest);
+	}
+	else if (equal(szAction, "player"))
+	{
+		new szState[16];
+		strtok2(szRest, szState, charsmax(szState), szRest, charsmax(szRest), ' ', TRIM_FULL);
+		new id = CreateBot(szState, "l");
+		SetState(id, szState);
+		log_amx("TEST %s: team %d, alive %d", szState, get_member(id, m_iTeam), is_user_alive(id));
+		RunCommand(id, szRest);
+	}
+	else if (equal(szAction, "fill"))
+	{
+		for (new i, iCount = str_to_num(szRest); i < iCount; i++)
+		{
+			CreateBot(fmt("Player %d", i), "z");
+		}
 	}
 	else
 	{
@@ -56,21 +77,48 @@ public RunNext()
 	set_task(flDelay, "RunNext");
 }
 
-RunByBot(const szText[])
+CreateBot(const szName[], const szFlags[])
 {
-	new szFlags[32], szCommand[64], szArgs[128], szReject[128];
-
-	strtok2(szText, szFlags, charsmax(szFlags), szArgs, charsmax(szArgs), ' ', TRIM_FULL);
-	strtok2(szArgs, szCommand, charsmax(szCommand), szArgs, charsmax(szArgs), ' ', TRIM_FULL);
-
-	new id = engfunc(EngFunc_CreateFakeClient, "Bot");
-	dllfunc(DLLFunc_ClientConnect, id, "Bot", "127.0.0.1", szReject);
+	new szReject[128];
+	new id = engfunc(EngFunc_CreateFakeClient, szName);
+	dllfunc(DLLFunc_ClientConnect, id, szName, "127.0.0.1", szReject);
 	dllfunc(DLLFunc_ClientPutInServer, id);
 
 	remove_user_flags(id);
 	set_user_flags(id, read_flags(szFlags));
+	log_amx("TEST %s is in slot %d", szName, id);
+	return id;
+}
 
-	new szFirst[64], szSecond[64];
-	strtok2(szArgs, szFirst, charsmax(szFirst), szSecond, charsmax(szSecond), ' ', TRIM_FULL);
+SetState(const id, const szState[])
+{
+	if (equal(szState, "none"))
+	{
+		return;
+	}
+
+	if (equal(szState, "spectator"))
+	{
+		rg_join_team(id, TEAM_SPECTATOR);
+		return;
+	}
+
+	rg_join_team(id, equal(szState, "t") ? TEAM_TERRORIST : TEAM_CT);
+	rg_round_respawn(id);
+
+	if (equal(szState, "dead"))
+	{
+		// The game ignores the kill until the menus of a new player are over
+		set_member(id, m_iJoiningState, JOINED);
+		user_kill(id);
+	}
+}
+
+RunCommand(const id, const szText[])
+{
+	new szCommand[64], szFirst[64], szSecond[64], szRest[128];
+
+	strtok2(szText, szCommand, charsmax(szCommand), szRest, charsmax(szRest), ' ', TRIM_FULL);
+	strtok2(szRest, szFirst, charsmax(szFirst), szSecond, charsmax(szSecond), ' ', TRIM_FULL);
 	amxclient_cmd(id, szCommand, szFirst, szSecond);
 }
