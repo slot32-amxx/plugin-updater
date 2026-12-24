@@ -382,6 +382,7 @@ def checks_access(s):
     s.config(pu_check_interval=0)
     install = "amx_plugin_updater install pu_sample"
     s.run(f"wait {START}", f"bot z {install}", "wait 2", f"bot abcd {install}", "wait 2", "server pu_access \"\"", f"bot l {install}", "wait 2",
+          "server pu_access 0", f"bot abcdefghijklmnopqrstu {install}", "wait 2",
           "server echo ACCESS CHECKED", "server amx_plugin_updater", "server amx_plugin_updater install", "server amx_plugin_updater list",
           "server pu_access l", f"bot l {install}", CHECK, "wait 3", MAP, f"wait {START}")
     s.printed("pu_sample 1.0.0: no information about releases")
@@ -390,7 +391,7 @@ def checks_access(s):
     s.logged("Bot<")
     s.logged("<BOT>")
     admin = s.text("admin_console.log")
-    for text in ("You have no access to this command", "Checking for updates", "[PluginUpdater] pu_sample: 1.1.0 is available, installed 1.0.0",
+    for text in ("You have no access to that command", "Checking for updates", "[PluginUpdater] pu_sample: 1.1.0 is available, installed 1.0.0",
                  "[PluginUpdater] pu_sample: [1/2] pu_sample.amxx, ", "[PluginUpdater] pu_sample: [2/2] pu_sample.txt, 23 bytes, SHA-256 matches",
                  "pu_sample 1.0.0: pu_sample 1.1.0 is downloaded and will be installed when the map changes"):
         s.check(text in admin, f"the console of the admin has: {text}")
