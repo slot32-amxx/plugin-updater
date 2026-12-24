@@ -10,8 +10,10 @@
 	new const VERSION[] = "1.1.0";
 #elseif SAMPLE_VERSION == 111
 	new const VERSION[] = "1.1.0+a1b2c3d";
-#else
+#elseif SAMPLE_VERSION == 200
 	new const VERSION[] = "2.0.0";
+#else
+	new const VERSION[] = "2.1.0";
 #endif
 
 #if defined SAMPLE_MISSING_NATIVE

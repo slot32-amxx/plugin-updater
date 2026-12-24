@@ -1,7 +1,8 @@
 // Goes through the combinations of the settings and compares each with what the README and tests/MODES.md promise.
 // The source of the updater is compiled into this test. Requests, commands, versions of plugins and messages are
 // replaced here, so thousands of checks need neither a network nor a map change. Nothing else differs from the release.
-// Replaces the updater in the scenario settings_together of run_scenarios.py and stops the server
+// Replaces the updater in the scenarios settings_* of run_scenarios.py and stops the server. The combinations are divided
+// between them, settings_part.txt says which ones to check: "decisions", "itself" or "messages"
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
@@ -10,18 +11,21 @@
 
 new const SAMPLE[] = "pu_sample";
 new const RESULTS[] = "settings.txt";
+new const PART[] = "settings_part.txt";
 const MAX_REQUESTS = 16;
 
 // The sample may pretend to have another version
 new g_szSampleVersion[32];
 
-// The latest release of one plugin, the others have none. An empty version means no release either
-new g_szReleased[32], g_szRelease[32];
+// The newest regular and major release of one plugin, the others have none. An empty version means no release either
+new g_szReleased[32], g_szRelease[32], g_szMajor[32];
+// Whether the releases are listed in versions.json
+new bool:g_bListed = true;
 new bool:g_bOffline;
 
-new g_iQueued, g_iManifests, g_iDownloads;
-new g_szUrls[MAX_REQUESTS][256], g_iUserData[MAX_REQUESTS][64], g_iNewData[64];
-new g_szArguments[3][32];
+new g_iQueued, g_iLists, g_iManifests, g_iDownloads;
+new g_szUrls[MAX_REQUESTS][256], g_iUserData[MAX_REQUESTS][80], g_iNewData[80];
+new g_szArguments[4][32];
 new g_szConsole[2048], g_szChat[1024];
 
 stock FakePlugin(iPlugin, szFile[] = "", iFileSize = 0, szTitle[] = "", iTitleSize = 0, version[] = "", len3 = 0, author[] = "", len4 = 0, status[] = "", len5 = 0)
@@ -71,15 +75,40 @@ stock FakeGet(const szUrl[], const szHandler[], const EzHttpOptions:iOptions)
 
 	if (IsReleased(szUrl))
 	{
-		if (contain(szUrl, "/manifest.json") != -1)
+		if (contain(szUrl, "/versions.json") != -1)
+		{
+			g_iLists++;
+		}
+		else if (contain(szUrl, "/manifest.json") != -1)
 		{
 			g_iManifests++;
 		}
-		else if (contain(szUrl, fmt("/download/v%s/", g_szRelease)) != -1)
+		else if (strlen(GetVersion(szUrl)))
 		{
 			g_iDownloads++;
 		}
 	}
+}
+
+// The version of the release in the address, empty if there is no such release
+stock GetVersion(const szUrl[])
+{
+	new szVersion[32];
+
+	if (contain(szUrl, "/latest/") != -1)
+	{
+		copy(szVersion, charsmax(szVersion), g_szMajor[0] ? g_szMajor : g_szRelease);
+	}
+	else if (g_szRelease[0] && contain(szUrl, fmt("/download/v%s/", g_szRelease)) != -1)
+	{
+		copy(szVersion, charsmax(szVersion), g_szRelease);
+	}
+	else if (g_szMajor[0] && contain(szUrl, fmt("/download/v%s/", g_szMajor)) != -1)
+	{
+		copy(szVersion, charsmax(szVersion), g_szMajor);
+	}
+
+	return szVersion;
 }
 
 stock bool:IsReleased(const szUrl[])
@@ -87,7 +116,7 @@ stock bool:IsReleased(const szUrl[])
 	return contain(szUrl, equal(g_szReleased, SAMPLE) ? "/pu-sample/" : "/plugin-updater/") != -1;
 }
 
-stock FakeGetData(const EzHttpRequest:iRequest, iData[33])
+stock FakeGetData(const EzHttpRequest:iRequest, iData[65])
 {
 	for (new i; i < sizeof(iData); i++)
 	{
@@ -109,7 +138,17 @@ stock FakeErrorText(const EzHttpRequest:iRequest, szText[], const iSize)
 
 stock FakeHttpCode(const EzHttpRequest:iRequest)
 {
-	return IsReleased(g_szUrls[_:iRequest]) && g_szRelease[0] ? 200 : 404;
+	if (!IsReleased(g_szUrls[_:iRequest]))
+	{
+		return 404;
+	}
+
+	if (contain(g_szUrls[_:iRequest], "/versions.json") != -1)
+	{
+		return g_bListed && (g_szRelease[0] || g_szMajor[0]) ? 200 : 404;
+	}
+
+	return strlen(GetVersion(g_szUrls[_:iRequest])) ? 200 : 404;
 }
 
 // Both files of a release contain just their name and the word "new"
@@ -120,14 +159,22 @@ stock GetNewText(const szExtension[], szText[], const iSize)
 
 stock FakeBody(const EzHttpRequest:iRequest, szBody[], const iSize)
 {
-	#pragma unused iRequest
 	new szPlugin[64], szLang[64], szPluginHash[65], szLangHash[65];
+
+	if (contain(g_szUrls[_:iRequest], "/versions.json") != -1)
+	{
+		formatex(szBody, iSize, "{^"schema^":1,^"plugin^":^"%s^",^"versions^":[", g_szReleased);
+		format(szBody, iSize, g_szRelease[0] ? "%s^"%s^"" : "%s", szBody, g_szRelease);
+		format(szBody, iSize, g_szMajor[0] ? "%s%s^"%s^"]}" : "%s]}", szBody, g_szRelease[0] ? "," : "", g_szMajor);
+		return;
+	}
+
 	GetNewText("amxx", szPlugin, charsmax(szPlugin));
 	GetNewText("txt", szLang, charsmax(szLang));
 	hash_string(szPlugin, Hash_Sha256, szPluginHash, charsmax(szPluginHash));
 	hash_string(szLang, Hash_Sha256, szLangHash, charsmax(szLangHash));
 
-	formatex(szBody, iSize, "{^"schema^":1,^"plugin^":^"%s^",^"version^":^"%s^",^"files^":[", g_szReleased, g_szRelease);
+	formatex(szBody, iSize, "{^"schema^":1,^"plugin^":^"%s^",^"version^":^"%s^",^"files^":[", g_szReleased, GetVersion(g_szUrls[_:iRequest]));
 	format(szBody, iSize, "%s{^"path^":^"plugins/%s.amxx^",^"asset^":^"%s.amxx^",^"size^":%d,^"sha256^":^"%s^"},", szBody, g_szReleased, g_szReleased, strlen(szPlugin), szPluginHash);
 	format(szBody, iSize, "%s{^"path^":^"data/lang/%s.txt^",^"asset^":^"%s.txt^",^"size^":%d,^"sha256^":^"%s^"}]}", szBody, g_szReleased, g_szReleased, strlen(szLang), szLangHash);
 }
@@ -221,22 +268,27 @@ enum
 	Start_Check,
 	Start_All,
 	Start_Name,
+	Start_Regular,
+	Start_Major,
 	Start_Count
 };
 
-new const STARTS[Start_Count][] = { "timer", "check", "install all", "install <name>" };
+new const STARTS[Start_Count][] = { "timer", "check", "install all", "install <name>", "install <name> 1.1.0", "install <name> 2.0.0" };
 
-// What had happened to version 1 of these RELEASES before the check
+// What had happened to the releases First and Major before the check
 enum
 {
 	Before_Nothing,
 	Before_RolledBack,
+	Before_BothRolledBack,
 	Before_Automatic,
 	Before_Command,
+	Before_Confirmed,
 	Before_Count
 };
 
-new const BEFORE[Before_Count][] = { "nothing before", "rolled back before", "downloaded automatically before", "downloaded by the command before" };
+new const BEFORE[Before_Count][] = { "nothing before", "regular one rolled back before", "regular and major one rolled back before", "regular one downloaded automatically before",
+	"regular one downloaded by the command before", "major one confirmed before" };
 
 enum
 {
@@ -249,8 +301,21 @@ enum
 	Release_Count
 };
 
+// What is published at the same time: the newest version with the same first number and a major one
+new const PUBLISHED[][2] =
+{
+	{ Release_None, Release_None },
+	{ Release_Older, Release_None },
+	{ Release_Same, Release_None },
+	{ Release_First, Release_None },
+	{ Release_Second, Release_None },
+	{ Release_Same, Release_Major },
+	{ Release_First, Release_Major },
+	{ Release_Second, Release_Major }
+};
+
 new g_szReleases[Release_Count][32];
-new g_iCase, g_iWrong;
+new g_iCase, g_iWrong, g_iItself;
 new g_iBot;
 
 public OnConfigsExecuted()
@@ -262,11 +327,36 @@ public OnConfigsExecuted()
 
 public TestStart()
 {
+	new szPart[16], iLength;
+	read_file(PART, 0, szPart, charsmax(szPart), iLength);
 	g_iBot = CreateBot();
-	TestAccess();
-	TestInterval();
-	TestNextCheck();
+	remove_user_flags(g_iBot);
+	set_user_flags(g_iBot, read_flags("l"));
+
+	if (equal(szPart, "messages"))
+	{
+		TestMessages();
+		return;
+	}
+
+	g_iItself = equal(szPart, "itself") ? 1 : 0;
+
+	if (!g_iItself)
+	{
+		TestAccess();
+		TestInterval();
+		TestNextCheck();
+		TestMapEnd();
+	}
+
 	TestDownloads();
+}
+
+Finish()
+{
+	Forget();
+	write_file(RESULTS, "DONE");
+	server_cmd("quit");
 }
 
 // ---- Who sees the messages and may use the command
@@ -361,6 +451,7 @@ TestNextCheck()
 	new const PASSED[] = { HOUR / 2, HOUR - 60, HOUR + 60, 23 * HOUR, 24 * HOUR + 60 };
 	new iWrong, iTotal;
 	Forget();
+	FillReleases("1.0.0");
 	SetSettings(0, "");
 
 	for (new i; i < sizeof(INTERVALS); i++)
@@ -385,8 +476,8 @@ TestNextCheck()
 					StartFrom(iStart, SAMPLE);
 					g_bOffline = false;
 
-					new iWait = (iResult == 2 && iStart != Start_Name) ? HOUR : INTERVALS[i] * HOUR;
-					new iPassed = PASSED[j] + (iStart == Start_Name ? HOUR / 2 : 0);
+					new iWait = (iResult == 2 && iStart < Start_Name) ? HOUR : INTERVALS[i] * HOUR;
+					new iPassed = PASSED[j] + (iStart >= Start_Name ? HOUR / 2 : 0);
 					new bool:bExpected = INTERVALS[i] && iPassed >= iWait;
 					new bool:bStarts = IsCheckDue(get_systime() - ReadStateNumber("last_check") + PASSED[j]);
 					iTotal++;
@@ -426,9 +517,9 @@ bool:IsCheckDue(const iPassed)
 
 public TestDownloads()
 {
-	new iTotal = 2 * 3 * 2 * Start_Count * Release_Count * Before_Count;
+	new iTotal = 2 * 3 * 2 * Start_Count * sizeof(PUBLISHED) * Before_Count;
 
-	for (new i; i < PER_FRAME && g_iCase < iTotal; i++)
+	for (new i; i < PER_FRAME * 4 && g_iCase < iTotal; i++)
 	{
 		TestDownload(g_iCase++);
 	}
@@ -439,17 +530,19 @@ public TestDownloads()
 		return;
 	}
 
-	Check(!g_iWrong, "%d combinations for a check: pu_auto_install, pu_exclude, who started it, the release and what had happened to it (%d wrong)", iTotal, g_iWrong);
-	TestMapEnd();
+	Check(!g_iWrong, "%d combinations for a check: pu_auto_install, pu_exclude, who started it, the releases, versions.json and what had happened before (%d wrong)", iTotal, g_iWrong);
+	Finish();
 }
 
 TestDownload(iCase)
 {
-	new iItself = Next(iCase, 2), iExclude = Next(iCase, 3), iAuto = Next(iCase, 2), iStart = Next(iCase, Start_Count);
-	new iRelease = Next(iCase, Release_Count), iBefore = Next(iCase, Before_Count);
+	new iItself = g_iItself, iListed = Next(iCase, 2), iExclude = Next(iCase, 3), iAuto = Next(iCase, 2), iStart = Next(iCase, Start_Count);
+	new iPublished = Next(iCase, sizeof(PUBLISHED)), iBefore = Next(iCase, Before_Count);
+	new iRegular = PUBLISHED[iPublished][0], iMajor = PUBLISHED[iPublished][1];
 	new szName[32], szCurrent[32], szExclude[64];
 	copy(szName, charsmax(szName), iItself ? "plugin_updater" : SAMPLE);
 	copy(szCurrent, charsmax(szCurrent), iItself ? PLUGIN_VERSION : g_szSampleVersion);
+	g_bListed = bool:iListed;
 	FillReleases(szCurrent);
 	Prepare(szName, iBefore);
 
@@ -460,51 +553,65 @@ TestDownload(iCase)
 	}
 
 	SetSettings(iAuto, szExclude);
-	Publish(szName, g_szReleases[iRelease]);
+	Publish(szName, g_szReleases[iRegular], g_szReleases[iMajor]);
 	StartFrom(iStart, szName);
 
-	// What the README promises
+	// What the README promises. Without the list a major version hides the regular one
 	new bool:bExcluded = iExclude == 2;
 	new bool:bByCommand = iStart >= Start_All;
-	new bool:bAllowed;
+	new iOffered = (iRegular >= Release_First && (iListed || !iMajor)) ? iRegular : Release_None;
+	new iWanted;
 
 	switch (iStart)
 	{
-		case Start_Name: bAllowed = true;
-		case Start_All: bAllowed = !(iBefore == Before_RolledBack && iRelease == Release_First);
-		default: bAllowed = iAuto && !iItself && !(iBefore == Before_RolledBack && iRelease == Release_First);
+		case Start_Regular: iWanted = iOffered == Release_First ? Release_First : Release_None;
+		case Start_Major: iWanted = iMajor;
+		default: iWanted = iOffered;
 	}
 
-	new bool:bWanted = bAllowed && !bExcluded && (iRelease == Release_First || iRelease == Release_Second);
+	new bool:bRejected = iWanted == Release_First && (iBefore == Before_RolledBack || iBefore == Before_BothRolledBack);
+	new bool:bAllowed = iWanted && !bExcluded && (iStart >= Start_Name || (!bRejected && (iStart == Start_All || (iAuto && !iItself))));
 
 	// The updater never downloads itself automatically, so there is nothing yet
-	new bool:bHere = iBefore == Before_Command || (iBefore == Before_Automatic && !iItself);
-	new bool:bDownloads = bWanted && !(bHere && iRelease == Release_First);
+	new iHere;
 
-	new bool:bPending = bHere || bDownloads;
+	switch (iBefore)
+	{
+		case Before_Automatic: iHere = iItself ? Release_None : Release_First;
+		case Before_Command: iHere = Release_First;
+		case Before_Confirmed: iHere = Release_Major;
+	}
+
 	new bool:bAutomatic = iBefore == Before_Automatic;
 
-	if (bWanted && (bDownloads || bByCommand))
+	// A confirmed major version waits for the end of the map, only a number replaces it
+	new bool:bKept = iHere == Release_Major && iStart < Start_Regular;
+	new bool:bDownloads = bAllowed && iWanted != iHere && !bKept;
+
+	if (bDownloads || (bAllowed && iWanted == iHere && bByCommand))
 	{
+		iHere = iWanted;
 		bAutomatic = !bByCommand;
 	}
 
-	new bool:bInstalls = bPending && !bExcluded && (iAuto || !bAutomatic);
+	new bool:bInstalls = iHere && !bExcluded && (iAuto || !bAutomatic);
 	new szVersion[32];
-	copy(szVersion, charsmax(szVersion), bDownloads ? g_szReleases[iRelease] : g_szReleases[Release_First]);
+	copy(szVersion, charsmax(szVersion), g_szReleases[iHere ? iHere : Release_First]);
 
-	new iManifests = g_iManifests, iDownloads = g_iDownloads;
+	new bool:bKnown = iListed && iPublished;
+	new iExpected = bExcluded ? 0 : bKnown ? (iWanted ? 1 : 0) : 1;
+	new iLists = g_iLists, iManifests = g_iManifests, iDownloads = g_iDownloads;
 	new bool:bRefused = contain(g_szConsole, fmt("%L^n", LANG_SERVER, "PU_EXCLUDED")) == 0;
 	new bool:bPromised = IsPromised(szName, szCurrent, szVersion);
 	new bool:bOther = !bInstalls && contain(g_szConsole, "is downloaded") != -1;
 
-	new bool:bRequests = iManifests == (bExcluded ? 0 : 1) && iDownloads == (bDownloads ? 2 : 0);
-	new bool:bAnswer = bRefused == (bExcluded && iStart == Start_Name);
+	new bool:bRequests = iLists == (bExcluded ? 0 : 1) && iManifests == iExpected && iDownloads == (bDownloads ? 2 : 0);
+	new bool:bAnswer = bRefused == (bExcluded && iStart >= Start_Name);
 
 	if ((!bRequests || !bAnswer || bPromised != bInstalls || bOther) && ++g_iWrong <= 5)
 	{
-		Check(false, "%s, pu_auto_install %d, pu_exclude ^"%s^", %s, release ^"%s^", %s: %d requests instead of %d, %d files instead of %d, installation of %s promised %d instead of %d", szName, iAuto, szExclude,
-			STARTS[iStart], g_szReleases[iRelease], BEFORE[iBefore], iManifests, bExcluded ? 0 : 1, iDownloads, bDownloads ? 2 : 0, szVersion, bPromised, bInstalls);
+		Check(false, "%s, pu_auto_install %d, pu_exclude ^"%s^", %s, releases ^"%s^" and ^"%s^", %s, %s: %d manifests instead of %d, %d files instead of %d, installation of %s promised %d instead of %d", szName, iAuto, szExclude,
+			STARTS[iStart], g_szReleases[iRegular], g_szReleases[iMajor], iListed ? "listed" : "not listed", BEFORE[iBefore], iManifests, iExpected, iDownloads, bDownloads ? 2 : 0, szVersion, bPromised, bInstalls);
 	}
 }
 
@@ -521,22 +628,25 @@ TestMapEnd()
 {
 	new const INSTALLED[][] = { "1.0.0", "1.1.0", "2.0.0" };
 	new const EXCLUDES[][] = { "", "other", "other pu_sample.amxx" };
+	new const WAITS[] = { Before_Command, Before_Automatic, Before_Confirmed };
 	new iWrong, iTotal;
+	g_bListed = true;
 
-	for (new iCase; iCase < 2 * 2 * sizeof(INSTALLED) * sizeof(EXCLUDES); iCase++)
+	for (new iCase; iCase < sizeof(WAITS) * 2 * sizeof(INSTALLED) * sizeof(EXCLUDES); iCase++)
 	{
 		new iRest = iCase;
-		new iAutomatic = Next(iRest, 2), iAuto = Next(iRest, 2), iInstalled = Next(iRest, sizeof(INSTALLED)), iExclude = Next(iRest, sizeof(EXCLUDES));
+		new iBefore = WAITS[Next(iRest, sizeof(WAITS))], iAuto = Next(iRest, 2), iInstalled = Next(iRest, sizeof(INSTALLED)), iExclude = Next(iRest, sizeof(EXCLUDES));
 
 		FillReleases("1.0.0");
-		Prepare(SAMPLE, iAutomatic ? Before_Automatic : Before_Command);
+		Prepare(SAMPLE, iBefore);
+		new iTarget = iBefore == Before_Confirmed ? Release_Major : Release_First;
 		WriteLive("old");
 		SetSettings(iAuto, EXCLUDES[iExclude]);
 
 		// Somebody has replaced the files by hand
 		copy(g_szSampleVersion, charsmax(g_szSampleVersion), INSTALLED[iInstalled]);
-		new bool:bExpected = (iAuto || !iAutomatic) && !iInstalled && iExclude != 2;
-		new bool:bPromised = IsPromised(SAMPLE, INSTALLED[iInstalled], g_szReleases[Release_First]);
+		new bool:bExpected = (iAuto || iBefore != Before_Automatic) && iInstalled < (iTarget == Release_Major ? 2 : 1) && iExclude != 2;
+		new bool:bPromised = IsPromised(SAMPLE, INSTALLED[iInstalled], g_szReleases[iTarget]);
 		InstallDownloaded();
 		new bool:bInstalled = IsLive("new"), bool:bKept = IsLive("old");
 		copy(g_szSampleVersion, charsmax(g_szSampleVersion), "1.0.0");
@@ -545,14 +655,12 @@ TestMapEnd()
 		if (bPromised != bExpected || bInstalled != bExpected || bKept == bExpected)
 		{
 			iWrong++;
-			Check(false, "end of the map: 1.1.0 downloaded %s, pu_auto_install %d, pu_exclude ^"%s^", installed %s: promised %d, installed %d", iAutomatic ? "automatically" : "by the command",
+			Check(false, "end of the map: %s, pu_auto_install %d, pu_exclude ^"%s^", installed %s: promised %d, installed %d", BEFORE[iBefore],
 				iAuto, EXCLUDES[iExclude], INSTALLED[iInstalled], bPromised, bInstalled);
 		}
 	}
 
 	Check(!iWrong, "%d combinations at the end of the map: pu_auto_install, pu_exclude, who wanted the update and the installed version (%d wrong)", iTotal, iWrong);
-	g_iCase = g_iWrong = 0;
-	TestMessages();
 }
 
 WriteLive(const szText[])
@@ -585,7 +693,7 @@ bool:IsLive(const szText[])
 
 public TestMessages()
 {
-	new iTotal = 2 * 2 * 3 * 2 * 2 * 2 * 2 * 5;
+	new iTotal = 2 * 2 * 4 * 2 * 2 * 4 * 4 * 4 * 2 * 2;
 
 	for (new i; i < PER_FRAME * 5 && g_iCase < iTotal; i++)
 	{
@@ -599,32 +707,42 @@ public TestMessages()
 	}
 
 	Check(!g_iWrong, "%d combinations for the message about a plugin (%d wrong)", iTotal, g_iWrong);
-	Forget();
-	write_file(RESULTS, "DONE");
-	server_cmd("quit");
+	Finish();
 }
 
 // These states come from crashes and rollbacks, so they are written directly
 TestMessage(iCase)
 {
-	new iExcluded = Next(iCase, 2), iAuto = Next(iCase, 2), iPending = Next(iCase, 3), iUnknown = Next(iCase, 2);
-	new iFailed = Next(iCase, 2), iRestored = Next(iCase, 2), iBlocked = Next(iCase, 2), iRelease = Next(iCase, 5);
+	new iExcluded = Next(iCase, 2), iAuto = Next(iCase, 2), iPending = Next(iCase, 4), iUnknown = Next(iCase, 2), iRestored = Next(iCase, 2);
+	new iFailed = Next(iCase, 4), iBlocked = Next(iCase, 4); // 1 the regular version, 2 the major one, 3 both
+	new iRegular = Next(iCase, 4), iMajor = Next(iCase, 2), iOldState = Next(iCase, 2);
+	new const PENDING[][] = { "", "1.0.5", "1.0.5", "2.0.0" };
 	FillReleases("1.0.0");
 
-	new szLatest[32];
-	copy(szLatest, charsmax(szLatest), g_szReleases[iRelease == 4 ? Release_Major : iRelease]);
+	new szRegular[32], szMajor[32], szLatest[32];
+	copy(szRegular, charsmax(szRegular), g_szReleases[iRegular]);
+	copy(szMajor, charsmax(szMajor), g_szReleases[iMajor ? Release_Major : Release_None]);
+	copy(szLatest, charsmax(szLatest), iMajor ? szMajor : szRegular);
 
 	Forget();
 	SetSettings(iAuto, iExcluded ? SAMPLE : "");
 	WriteState(SAMPLE, "latest", szLatest);
 	WriteStateNumber("unknown_format", iUnknown, SAMPLE);
-	WriteState(SAMPLE, "failed", iFailed ? szLatest : "");
-	WriteState(SAMPLE, "blocked", iBlocked ? szLatest : "");
+	WriteState(SAMPLE, "failed", (iFailed & 1) ? szRegular : "");
+	WriteState(SAMPLE, "failed_major", (iFailed & 2) ? szMajor : "");
+	WriteState(SAMPLE, "blocked", (iBlocked & 1) ? szRegular : "");
+	WriteState(SAMPLE, "blocked_major", (iBlocked & 2) ? szMajor : "");
+
+	// PluginUpdater 1.0 knew only the latest release
+	if (!iOldState)
+	{
+		WriteState(SAMPLE, "regular", szRegular);
+	}
 
 	if (iPending)
 	{
 		WriteState(SAMPLE, "stage", STAGE_DOWNLOADED);
-		WriteState(SAMPLE, "target", "1.0.5");
+		WriteState(SAMPLE, "target", PENDING[iPending]);
 		WriteState(SAMPLE, "automatic", iPending == 1 ? "1" : "");
 	}
 
@@ -634,9 +752,10 @@ TestMessage(iCase)
 	}
 
 	// The order from tests/MODES.md
-	new bool:bNewer = iRelease == Release_First || iRelease == 4;
+	new bool:bRegular = iRegular == Release_First && !(iOldState && iMajor);
+	new bool:bFailed = bRegular ? (iFailed & 1) != 0 : iMajor && (iFailed & 2);
 	new szKey[32], szVersion[32], bool:bTold;
-	copy(szVersion, charsmax(szVersion), szLatest);
+	copy(szVersion, charsmax(szVersion), bRegular ? szRegular : szLatest);
 
 	if (iExcluded)
 	{
@@ -647,13 +766,13 @@ TestMessage(iCase)
 		szKey = "PU_OUTDATED";
 		bTold = true;
 	}
-	else if (iPending == 2 || (iPending == 1 && iAuto))
+	else if (iPending >= 2 || (iPending == 1 && iAuto))
 	{
 		szKey = "PU_DOWNLOADED";
-		szVersion = "1.0.5";
+		copy(szVersion, charsmax(szVersion), PENDING[iPending]);
 		bTold = true;
 	}
-	else if (iFailed && bNewer)
+	else if (bFailed)
 	{
 		szKey = "PU_NOT_STARTED";
 		bTold = true;
@@ -667,27 +786,41 @@ TestMessage(iCase)
 	{
 		szKey = "PU_UNKNOWN";
 	}
-	else if (!bNewer)
+	else if (!bRegular && !iMajor)
 	{
 		szKey = "PU_LATEST";
 	}
 	else
 	{
-		copy(szKey, charsmax(szKey), iRelease == 4 ? "PU_MAJOR" : "PU_AVAILABLE");
-		bTold = !iBlocked;
+		copy(szKey, charsmax(szKey), bRegular ? "PU_AVAILABLE" : "PU_MAJOR");
+		bTold = !(iBlocked & (bRegular ? 1 : 2));
 	}
+
+	// The list always shows how to install a major version. The chat mentions it next to a regular one if one of them was rejected
+	new bool:bOffered = iMajor && !iExcluded && !iUnknown && iPending != 3;
+	new bool:bSecond = bOffered && !equal(szVersion, szMajor);
+	new bool:bWarned = bSecond && ((iFailed & 2) || (bRegular && iBlocked == 1));
 
 	Run(0, "list");
 	OnGreeting(g_iBot);
-	new szText[192];
+	new szText[192], szSecond[192], iLines;
 	formatex(szText, charsmax(szText), "%L^n", LANG_SERVER, szKey, SAMPLE, szVersion);
-	new bool:bList = contain(g_szConsole, fmt("%s 1.0.0: %s", SAMPLE, szText)) != -1;
-	new bool:bChat = bTold ? contain(g_szChat, szText) != -1 : !g_szChat[0];
+	formatex(szSecond, charsmax(szSecond), "%L^n", LANG_SERVER, (iFailed & 2) ? "PU_NOT_STARTED" : "PU_MAJOR", SAMPLE, szMajor);
+
+	for (new i; g_szChat[i]; i++)
+	{
+		iLines += g_szChat[i] == '^n' ? 1 : 0;
+	}
+
+	new bool:bList = contain(g_szConsole, fmt("%s 1.0.0: %s", SAMPLE, szText)) != -1
+		&& (!bSecond || contain(g_szConsole, fmt("%s 1.0.0: %s", SAMPLE, szSecond)) != -1)
+		&& (contain(g_szConsole, fmt("  amx_plugin_updater install %s 2.0.0^n", SAMPLE)) != -1) == bOffered;
+	new bool:bChat = iLines == _:bTold + _:bWarned && (!bTold || contain(g_szChat, szText) != -1) && (!bWarned || contain(g_szChat, szSecond) != -1);
 
 	if ((!bList || !bChat) && ++g_iWrong <= 5)
 	{
-		Check(false, "message: excluded %d, pu_auto_install %d, %s, unknown format %d, did not start %d, restored %d, rolled back %d, latest ^"%s^": %s is wrong in the %s", iExcluded, iAuto,
-			!iPending ? "nothing downloaded" : iPending == 1 ? "downloaded automatically" : "downloaded by the command", iUnknown, iFailed, iRestored, iBlocked, szLatest, szKey, bList ? "chat" : "list");
+		Check(false, "message: excluded %d, pu_auto_install %d, downloaded ^"%s^"%s, unknown format %d, did not start %d, restored %d, rolled back %d, regular ^"%s^", major ^"%s^", old state %d: %s is wrong in the %s", iExcluded, iAuto,
+			PENDING[iPending], iPending == 1 ? " automatically" : "", iUnknown, iFailed, iRestored, iBlocked, szRegular, szMajor, iOldState, szKey, bList ? "chat" : "list");
 	}
 }
 
@@ -723,11 +856,22 @@ Prepare(const szName[], const iBefore)
 	{
 		case Before_Automatic: StartFrom(Start_Timer, szName);
 		case Before_Command: StartFrom(Start_Name, szName);
-		case Before_RolledBack:
+		case Before_RolledBack, Before_BothRolledBack:
 		{
 			StartFrom(Start_Name, szName);
 			Run(0, "rollback", szName);
 		}
+	}
+
+	if (iBefore == Before_BothRolledBack || iBefore == Before_Confirmed)
+	{
+		Publish(szName, "", g_szReleases[Release_Major]);
+		StartFrom(Start_Major, szName);
+	}
+
+	if (iBefore == Before_BothRolledBack)
+	{
+		Run(0, "rollback", szName);
 	}
 }
 
@@ -739,6 +883,8 @@ StartFrom(const iStart, const szName[])
 		case Start_Check: Run(0, "check");
 		case Start_All: Run(0, "install", "all");
 		case Start_Name: Run(0, "install", szName);
+		case Start_Regular: Run(0, "install", szName, g_szReleases[Release_First]);
+		case Start_Major: Run(0, "install", szName, g_szReleases[Release_Major]);
 	}
 }
 
@@ -750,11 +896,12 @@ CheckByTimer()
 	Deliver();
 }
 
-Run(const id, const szAction[], const szName[] = "")
+Run(const id, const szAction[], const szName[] = "", const szVersion[] = "")
 {
 	ForgetMessages();
 	copy(g_szArguments[1], charsmax(g_szArguments[]), szAction);
 	copy(g_szArguments[2], charsmax(g_szArguments[]), szName);
+	copy(g_szArguments[3], charsmax(g_szArguments[]), szVersion);
 	CmdUpdater(id);
 	Deliver();
 }
@@ -770,10 +917,11 @@ Deliver()
 	g_iQueued = 0;
 }
 
-Publish(const szName[], const szVersion[])
+Publish(const szName[], const szVersion[], const szMajor[] = "")
 {
 	copy(g_szReleased, charsmax(g_szReleased), szName);
 	copy(g_szRelease, charsmax(g_szRelease), szVersion);
+	copy(g_szMajor, charsmax(g_szMajor), szMajor);
 }
 
 SetSettings(const iAuto, const szExclude[])
@@ -784,7 +932,7 @@ SetSettings(const iAuto, const szExclude[])
 
 ForgetMessages()
 {
-	g_iManifests = g_iDownloads = 0;
+	g_iLists = g_iManifests = g_iDownloads = 0;
 	g_szConsole[0] = g_szChat[0] = EOS;
 }
 

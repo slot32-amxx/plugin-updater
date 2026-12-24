@@ -18,6 +18,7 @@ compile_tests() {
 	compile_sample 1.1.0 SAMPLE_VERSION=110
 	compile_sample 1.1.0-dev SAMPLE_VERSION=111
 	compile_sample 2.0.0 SAMPLE_VERSION=200
+	compile_sample 2.1.0 SAMPLE_VERSION=210
 	compile_sample fails SAMPLE_VERSION=110 SAMPLE_FAILS=1
 	compile_sample missing-native SAMPLE_VERSION=110 SAMPLE_MISSING_NATIVE=1
 
