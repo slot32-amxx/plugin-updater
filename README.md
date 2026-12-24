@@ -85,6 +85,15 @@ The plugin creates `addons/amxmodx/configs/plugins/plugin_updater.cfg` on the fi
 
 An existing config is never overwritten. To get cvars added by a newer version, delete the file or add them by hand.
 
+### How the settings work together
+
+- `pu_exclude` wins over everything else: the plugin is not checked, downloaded or installed, not even by its name. This is also true if the update was downloaded before.
+- An update that was requested by the `install` command is installed whatever `pu_auto_install` is. An update that was downloaded automatically is installed only if `pu_auto_install` is still `1` when the map changes, or if somebody has used the `install` command since then.
+- With `pu_auto_install 1` the `check` command downloads the updates too, like the automatic check.
+- With `pu_check_interval 0` nothing is checked, downloaded or installed until somebody uses the command, even with `pu_auto_install 1`.
+- If there was no connection, the next automatic check is in an hour. `install <name>` does not move the next automatic check.
+- `pu_access` does not change what is checked and installed, only who is told about it and may use the command.
+
 ### What it changes on the server
 
 - Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, the old file stays in the backup.

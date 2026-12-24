@@ -541,6 +541,18 @@ def tells_only_admins_on_a_full_server(s):
 
 
 @scenario
+def settings_together(s):
+    """The combinations are in plugin_updater_settings.sma, which replaces the updater and stops the server itself."""
+    s.install("plugin_updater", s.args.tests / "plugin_updater_settings.amxx")
+    s.sample("pu_sample")
+    s.run("wait 90")
+    lines = s.text("settings.txt").splitlines()
+    for line in lines:
+        s.check(not line.startswith("FAIL"), line)
+    s.check("DONE" in lines, "all combinations are checked")
+
+
+@scenario
 def release_file_talks_to_github(s):
     """The only test that uses the network: the real file, the real address and the certificate check."""
     s.install("plugin_updater", s.args.plugins / "plugin_updater.amxx")

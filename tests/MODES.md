@@ -12,3 +12,17 @@ Where the updater has to work and how it is checked. "Bots" means the scenarios 
 | Full server | Yes | An admin in the last slot gets the message and can use the command | Bots, 32 players |
 | Empty server | Yes | Updates are checked, downloaded and installed | Bots |
 | Bots, HLTV | Not relevant | They have no admin flags, so they get no messages | |
+
+## Settings together
+
+Settings that take part in one decision are checked in every combination by `plugin_updater_settings.sma`, the scenario `settings_together`. The answers of GitHub and the commands are replaced there, so it needs neither a network nor a map change. Real downloads and map changes are in the other scenarios.
+
+| Decision | Settings and states | What wins |
+| --- | --- | --- |
+| Who gets the messages and may use the command | `pu_access`, the flags of the admin | Any of the flags is enough. Empty or `0`: nobody but the console of the server. The checks go on either way |
+| When the updater checks by itself | `pu_check_interval`, the time and the result of the last check, a check that is running | `0`: never. No connection: in an hour, but not later than usual. `install <name>` does not count as a check. If the clock was moved back, at once |
+| What is downloaded | `pu_exclude`, `pu_auto_install`, who started the check, the release, a rollback or a download before, the updater itself | Excluded: nothing. Then only a newer version with the same first number. `install <name>` takes it always, `install all` not after a rollback, the automatic check and `check` only with `pu_auto_install 1`, not after a rollback and never the updater itself |
+| What is installed at the end of the map | `pu_exclude`, `pu_auto_install`, who wanted the update, the version that is installed by then | Excluded or not newer any more: nothing. Requested by the command: always. Downloaded automatically: only with `pu_auto_install 1`. The list promises exactly what will be installed |
+| Which message describes a plugin | `pu_exclude`, `pu_auto_install` and the state of the update | The first that applies: excluded, unknown format, will be installed, did not start, restored until the next map, no information, latest, new version. The admins are told without asking about an unknown format, an installation, a failure and a new version that nobody has rolled back |
+
+`pu_tag` takes part in none of these. Its order with `chat_tag` is tested in `slot32-inc`.
