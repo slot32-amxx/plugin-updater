@@ -17,7 +17,7 @@
 #endif
 
 new const PLUGIN_NAME[] = "PluginUpdater";
-new const PLUGIN_VERSION[] = "1.0.0";
+new const PLUGIN_VERSION[] = "1.0.1";
 new const PLUGIN_AUTHOR[] = "belomaxorka";
 
 // Only the tests change these: they use a local server and do not wait for minutes.
