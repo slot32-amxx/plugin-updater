@@ -29,14 +29,22 @@ A server on Linux or Windows with:
 ## Installation
 
 1. Download the archive of AmxxEasyHttp for the system of your server and extract it into the `cstrike` directory. The file `data/amxx_easy_http_cacert.pem` from the archive is needed too: it is used to check HTTPS certificates.
-2. Download `plugin_updater-<version>.zip` from the [releases page](https://github.com/slot32-amxx/plugin-updater/releases) and extract it into the `cstrike` directory.
-3. Add this line to `addons/amxmodx/configs/plugins.ini`. Above the other Slot32 plugins it can also restore an update that crashes the server while a map is loading:
+2. Add this line to `addons/amxmodx/configs/modules.ini`:
+
+    ```
+    easy_http
+    ```
+
+    AMX Mod X can load the module without it too, but if other modules are listed there, the server sometimes crashes at the start.
+
+3. Download `plugin_updater-<version>.zip` from the [releases page](https://github.com/slot32-amxx/plugin-updater/releases) and extract it into the `cstrike` directory.
+4. Add this line to `addons/amxmodx/configs/plugins.ini`. Above the other Slot32 plugins it can also restore an update that crashes the server while a map is loading:
 
     ```
     plugin_updater.amxx
     ```
 
-4. Change the map or restart the server.
+5. Restart the server.
 
 To try changes that are not released yet, take the [development build](https://github.com/slot32-amxx/plugin-updater/releases/tag/dev). It is for testing, not for a normal server.
 

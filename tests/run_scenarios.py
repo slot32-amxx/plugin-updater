@@ -70,7 +70,8 @@ class Server:
 
         (self.game / "server.cfg").write_text("mp_timelimit 0\n")
         (self.game / "test_url.txt").write_text(f"{http}/{name}")
-        (self.amxx / "configs/modules.ini").write_text("fakemeta\nreapi\n")
+        # If only some of the modules with Metamod hooks are here, the server sometimes crashes at the start
+        (self.amxx / "configs/modules.ini").write_text("fakemeta\nreapi\neasy_http\n")
         shutil.copy2(ROOT / "addons/amxmodx/data/lang/plugin_updater.txt", self.amxx / "data/lang")
         self.install("driver", args.tests / "driver.amxx")
         self.install("plugin_updater", args.tests / "plugin_updater_local.amxx")

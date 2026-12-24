@@ -1,6 +1,6 @@
 # What is special about this plugin. All the other files in ci/ come from the standards and are the same everywhere
 
-MODULES="fakemeta reapi"
+MODULES="fakemeta reapi easy_http"
 
 EASYHTTP=https://github.com/Next21Team/AmxxEasyHttp/releases/download/1.5.0/AmxxEasyHttp-1.5.0
 case "${PLATFORM:-linux}" in
