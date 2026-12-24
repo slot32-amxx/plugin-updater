@@ -86,6 +86,8 @@ new g_szAccess[32];
 
 new JSON:g_jState;
 new Trie:g_tUpdated;
+// Plugins whose previous version is back in place, but the other one is loaded until the map changes
+new Trie:g_tRestored;
 new bool:g_bReady;
 
 // The check that is running now. The caller is a user id, 0 for the server console
@@ -104,6 +106,9 @@ new g_szInstall[NAME_SIZE];
 public plugin_precache()
 {
 	new szPath[PLATFORM_MAX_PATH];
+
+	g_tUpdated = TrieCreate();
+	g_tRestored = TrieCreate();
 
 	GetStorePath("", szPath, charsmax(szPath));
 	mkdir(szPath);
@@ -129,8 +134,6 @@ public plugin_init()
 	bind_pcvar_string(create_cvar("pu_exclude", "", _, "Plugins to leave alone, separated by spaces, for example resetscore"), g_szExclude, charsmax(g_szExclude));
 	bind_pcvar_string(create_cvar("pu_access", "l", _, "Flags of the admins who see the messages and may use the command, empty or 0 for the server console only"), g_szAccess, charsmax(g_szAccess));
 	AutoExecConfig(true, "plugin_updater");
-
-	g_tUpdated = TrieCreate();
 }
 
 public OnConfigsExecuted()
@@ -139,12 +142,14 @@ public OnConfigsExecuted()
 	g_bReady = true;
 
 	set_task(PU_TIMER, "OnTimer", .flags = "b");
+	ResumeInstall();
 }
 
 // The files of a running plugin can be replaced: the server reads them only when a map starts
 public plugin_end()
 {
 	InstallDownloaded();
+	RememberInstall();
 	WriteStateNumber("starting", 0);
 	SaveState();
 }
@@ -197,6 +202,7 @@ public CmdUpdater(const id)
 
 	read_argv(1, szAction, charsmax(szAction));
 	read_argv(2, szName, charsmax(szName));
+	strtolower(szName);
 
 	if (equal(szAction, "list"))
 	{
@@ -286,11 +292,17 @@ StartCheck(const szInstall[])
 
 	if (g_szInstall[0])
 	{
-		Report("Looking for updates to install: %s, requested by %s", g_szInstall, g_szCaller);
+		log_amx("Looking for updates to install: %s, requested by %s", g_szInstall, g_szCaller);
+		ShowToCaller(fmt("Looking for updates to install: %s", g_szInstall));
 	}
 	else
 	{
-		ReportDetail("Looking for updates, requested by %s", g_szCaller);
+		if (plugin_flags() & AMX_FLAG_DEBUG)
+		{
+			log_amx("Looking for updates, requested by %s", g_szCaller);
+		}
+
+		ShowToCaller("Looking for updates");
 	}
 
 	g_bRetry = false;
@@ -316,6 +328,43 @@ StartCheck(const szInstall[])
 	}
 
 	CloseRequest();
+}
+
+// The module cancels the downloads when the map changes. A command of an admin must not get lost with them
+RememberInstall()
+{
+	if (!g_bChecking || !g_szInstall[0])
+	{
+		return;
+	}
+
+	new szCaller[CALLER_SIZE];
+	GetPrintableCaller(szCaller, charsmax(szCaller));
+
+	json_object_set_string(g_jState, "interrupted.install", g_szInstall, true);
+	json_object_set_string(g_jState, "interrupted.requested_by", szCaller, true);
+	log_amx("The map has changed during the download, it will be repeated on the next one: %s", g_szInstall);
+}
+
+ResumeInstall()
+{
+	new szInstall[NAME_SIZE];
+	json_object_get_string(g_jState, "interrupted.install", szInstall, charsmax(szInstall), true);
+
+	if (!szInstall[0])
+	{
+		return;
+	}
+
+	json_object_get_string(g_jState, "interrupted.requested_by", g_szCaller, charsmax(g_szCaller), true);
+
+	// Removed before the start: whatever happens now, it is not repeated forever
+	json_object_remove(g_jState, "interrupted");
+	SaveState();
+
+	g_bAutomatic = false;
+	g_iCaller = 0;
+	StartCheck(szInstall);
 }
 
 bool:IsWholeLine()
@@ -580,25 +629,51 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
 
 		if (equal(szText, szLatest))
 		{
+			if (g_szInstall[0])
+			{
+				Report("%s: %s did not start or was rolled back, it is installed only by its name", szName, szLatest);
+			}
+
 			return false;
 		}
 	}
 
-	if (IsStage(szName, STAGE_DOWNLOADED))
+	if (!IsStage(szName, STAGE_DOWNLOADED))
 	{
-		ReadState(szName, "target", szText, charsmax(szText));
-		return !equal(szText, szLatest);
+		return true;
 	}
 
-	return true;
+	ReadState(szName, "target", szText, charsmax(szText));
+
+	if (!equal(szText, szLatest))
+	{
+		return true;
+	}
+
+	// Already here. The command allows to install also what was downloaded automatically
+	if (g_szInstall[0])
+	{
+		WriteRequest(szName);
+	}
+
+	return false;
 }
 
-StartDownload(const szName[], const aRelease[Release])
+// Remembers who wants the update. Only an automatic one depends on pu_auto_install when the map changes
+WriteRequest(const szName[])
 {
 	new szCaller[CALLER_SIZE];
-	copy(szCaller, charsmax(szCaller), g_szCaller);
+	GetPrintableCaller(szCaller, charsmax(szCaller));
 
-	// The name may be in any encoding, and JSON accepts only valid UTF-8
+	WriteState(szName, "requested_by", szCaller);
+	WriteState(szName, "automatic", g_szInstall[0] ? "" : "1");
+}
+
+// The name may be in any encoding, and JSON accepts only valid UTF-8
+GetPrintableCaller(szCaller[], const iSize)
+{
+	copy(szCaller, iSize, g_szCaller);
+
 	for (new i; szCaller[i]; i++)
 	{
 		if (!(' ' <= szCaller[i] <= '~'))
@@ -606,11 +681,13 @@ StartDownload(const szName[], const aRelease[Release])
 			szCaller[i] = '?';
 		}
 	}
+}
 
+StartDownload(const szName[], const aRelease[Release])
+{
 	WriteState(szName, "stage", STAGE_NONE);
 	WriteState(szName, "target", aRelease[Release_Version]);
-	WriteState(szName, "requested_by", szCaller);
-	WriteState(szName, "automatic", g_szInstall[0] ? "" : "1");
+	WriteRequest(szName);
 	WriteStateNumber("files", aRelease[Release_Files], szName);
 	WriteState(szName, "sha256_plugin", aRelease[Release_PluginHash]);
 	WriteState(szName, "sha256_lang", aRelease[Release_LangHash]);
@@ -665,7 +742,8 @@ bool:OnFile(const EzHttpRequest:iRequest, const szName[], const iFile)
 
 	WriteState(szName, "stage", STAGE_DOWNLOADED);
 	ReadState(szName, "target", szVersion, charsmax(szVersion));
-	Report("%s: %s is downloaded and will be installed at the end of the map, requested by %s", szName, szVersion, g_szCaller);
+	log_amx("%s: %s is downloaded and will be installed at the end of the map, requested by %s", szName, szVersion, g_szCaller);
+	ShowToCaller(fmt("%s: %s is downloaded and will be installed at the end of the map", szName, szVersion));
 	return true;
 }
 
@@ -707,20 +785,27 @@ InstallDownloaded()
 
 	for (new i, iCount = get_pluginsnum(); i < iCount; i++)
 	{
-		if (GetOwnPlugin(i, szName, szCurrent) && IsStage(szName, STAGE_DOWNLOADED) && IsStillAllowed(szName))
+		if (GetOwnPlugin(i, szName, szCurrent) && IsUpdateReady(szName, szCurrent))
 		{
 			Install(szName, szCurrent);
 		}
 	}
 }
 
-// The owner may have changed the settings after the download
-bool:IsStillAllowed(const szName[])
+// After the download the owner may have changed the settings or installed a newer version by hand
+bool:IsUpdateReady(const szName[], const szCurrent[])
 {
-	new szAutomatic[2];
-	ReadState(szName, "automatic", szAutomatic, charsmax(szAutomatic));
+	new szAutomatic[2], szTarget[VERSION_SIZE];
 
-	return !IsExcluded(szName) && (g_bAutoInstall || !szAutomatic[0]);
+	if (!IsStage(szName, STAGE_DOWNLOADED) || IsExcluded(szName))
+	{
+		return false;
+	}
+
+	ReadState(szName, "automatic", szAutomatic, charsmax(szAutomatic));
+	ReadState(szName, "target", szTarget, charsmax(szTarget));
+
+	return (g_bAutoInstall || !szAutomatic[0]) && CompareVersions(szTarget, szCurrent) > 0;
 }
 
 Install(const szName[], const szCurrent[])
@@ -941,6 +1026,7 @@ ConfirmUpdates()
 
 			ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 			WriteState(szName, "stage", STAGE_NONE);
+			WriteState(szName, "failed", "");
 			TrieSetCell(g_tUpdated, szName, 1);
 			log_amx("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
 		}
@@ -962,6 +1048,7 @@ RejectUpdate(const szName[], const szReason[])
 
 	if (Restore(szName))
 	{
+		TrieSetString(g_tRestored, szName, szPrevious);
 		log_amx("%s: %s is restored and will work from the next map", szName, szPrevious);
 	}
 
@@ -972,7 +1059,7 @@ RejectUpdate(const szName[], const szReason[])
 
 RollBack(const id, const szName[])
 {
-	new szVersion[VERSION_SIZE], szPrevious[VERSION_SIZE], szCaller[CALLER_SIZE];
+	new szVersion[VERSION_SIZE], szPrevious[VERSION_SIZE], szCaller[CALLER_SIZE], szCurrent[VERSION_SIZE];
 
 	if (!g_bReady || g_bChecking)
 	{
@@ -981,8 +1068,9 @@ RollBack(const id, const szName[])
 	}
 
 	DescribeCaller(id, szCaller, charsmax(szCaller));
+	FindPlugin(szName, szCurrent);
 
-	if (IsStage(szName, STAGE_DOWNLOADED))
+	if (IsUpdateReady(szName, szCurrent))
 	{
 		ReadState(szName, "target", szVersion, charsmax(szVersion));
 		DeleteStoredFiles(DIR_DOWNLOAD, szName);
@@ -1003,11 +1091,14 @@ RollBack(const id, const szName[])
 		return;
 	}
 
-	FindPlugin(szName, szVersion);
-	WriteState(szName, "blocked", szVersion);
+	WriteState(szName, "stage", STAGE_NONE);
+	WriteState(szName, "blocked", szCurrent);
 	SaveState();
 
-	log_amx("%s: %s is rolled back to %s by %s", szName, szVersion, szPrevious, szCaller);
+	TrieSetString(g_tRestored, szName, szPrevious);
+	TrieDeleteKey(g_tUpdated, szName);
+
+	log_amx("%s: %s is rolled back to %s by %s", szName, szCurrent, szPrevious, szCaller);
 	Reply(id, "PU_ROLLED_BACK", szName, szPrevious);
 }
 
@@ -1032,11 +1123,26 @@ bool:GetStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVer
 		return true;
 	}
 
-	if (IsStage(szName, STAGE_DOWNLOADED))
+	if (IsUpdateReady(szName, szCurrent))
 	{
 		ReadState(szName, "target", szVersion, charsmax(szVersion));
 		copy(szKey, iKeySize, "PU_DOWNLOADED");
 		return true;
+	}
+
+	ReadState(szName, "failed", szText, charsmax(szText));
+
+	if (szText[0] && equal(szText, szVersion) && CompareVersions(szVersion, szCurrent) > 0)
+	{
+		copy(szKey, iKeySize, "PU_NOT_STARTED");
+		return true;
+	}
+
+	if (TrieKeyExists(g_tRestored, szName))
+	{
+		copy(szVersion, charsmax(szVersion), szCurrent);
+		copy(szKey, iKeySize, "PU_ROLLED_BACK");
+		return false;
 	}
 
 	if (!szVersion[0])
@@ -1049,14 +1155,6 @@ bool:GetStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVer
 	{
 		copy(szKey, iKeySize, "PU_LATEST");
 		return false;
-	}
-
-	ReadState(szName, "failed", szText, charsmax(szText));
-
-	if (equal(szText, szVersion))
-	{
-		copy(szKey, iKeySize, "PU_NOT_STARTED");
-		return true;
 	}
 
 	copy(szKey, iKeySize, IsMajorUpdate(szCurrent, szVersion) ? "PU_MAJOR" : "PU_AVAILABLE");
@@ -1186,6 +1284,7 @@ DescribeCaller(const id, szCaller[], const iSize)
 
 // ---- Plugins and versions
 
+// The version is the one that is installed: after a rollback it differs from the running one until the map changes
 bool:GetOwnPlugin(const iPlugin, szName[NAME_SIZE], szVersion[VERSION_SIZE])
 {
 	new szFile[PLATFORM_MAX_PATH], szAuthor[32], iVersion[3];
@@ -1200,7 +1299,14 @@ bool:GetOwnPlugin(const iPlugin, szName[NAME_SIZE], szVersion[VERSION_SIZE])
 	}
 
 	copy(szName, iLength, szFile);
-	return IsPluginName(szName) && ParseVersion(szVersion, iVersion);
+
+	if (!IsPluginName(szName) || !ParseVersion(szVersion, iVersion))
+	{
+		return false;
+	}
+
+	TrieGetString(g_tRestored, szName, szVersion, charsmax(szVersion));
+	return true;
 }
 
 FindPlugin(const szName[], szVersion[VERSION_SIZE] = "")
@@ -1235,9 +1341,9 @@ bool:IsExcluded(const szName[])
 	while (szLeft[0])
 	{
 		strtok2(szLeft, szWord, charsmax(szWord), szLeft, charsmax(szLeft), ' ', TRIM_FULL);
-		replace_string(szWord, charsmax(szWord), ".amxx", "");
+		replace_string(szWord, charsmax(szWord), ".amxx", "", false);
 
-		if (equal(szWord, szName))
+		if (equali(szWord, szName))
 		{
 			return true;
 		}

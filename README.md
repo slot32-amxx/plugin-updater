@@ -66,8 +66,8 @@ The progress is shown in the console of the server and of the admin who used the
 ```
 resetscore: 1.2.0 is available, installed 1.1.0
 resetscore: downloading 1.2.0
-resetscore: [1/2] resetscore.amxx, 4552 bytes, SHA-256 matches
-resetscore: [2/2] resetscore.txt, 3964 bytes, SHA-256 matches
+resetscore: [1/2] resetscore.amxx, 10658 bytes, SHA-256 matches
+resetscore: [2/2] resetscore.txt, 12904 bytes, SHA-256 matches
 resetscore: 1.2.0 is downloaded and will be installed at the end of the map, requested by the server console
 ```
 

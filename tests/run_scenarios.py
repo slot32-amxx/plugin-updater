@@ -35,6 +35,9 @@ class Handler(SimpleHTTPRequestHandler):
     """Redirects every request once, like GitHub does."""
 
     def do_GET(self):
+        if self.path.startswith("/slow/"):
+            time.sleep(2)
+            self.path = self.path.removeprefix("/slow")
         if self.path.startswith("/files/"):
             self.path = self.path.removeprefix("/files")
             return super().do_GET()
@@ -48,7 +51,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 class Server:
     def __init__(self, name, args, port, http):
-        self.name, self.args, self.port = name, args, port
+        self.name, self.args, self.port, self.http = name, args, port, http
         self.path = args.work / "servers" / name
         self.web = args.work / "web" / name
         self.game = self.path / "cstrike"
@@ -235,16 +238,28 @@ def installs_and_rolls_back(s):
     s.printed("pu_sample: version 1.0.0 is restored and will work on the next map")
     s.printed("pu_sample: there is no previous version to restore")
     s.check(s.log().count("is downloaded") == 1, "a version that was rolled back is not installed with all")
+    s.logged("pu_sample: 1.1.0 did not start or was rolled back, it is installed only by its name")
 
     s.run(f"wait {START}", "server amx_plugin_updater install pu_sample", "wait 3", MAP, f"wait {START}")
     s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.0.0 old", "1.0.0 old", "1.1.0 new")
     s.is_installed("pu_sample", "1.1.0", "new")
     s.logged("requested by the server console")
 
+    # The rolled back version is still loaded, but the list and the next installation know what is in place
+    s.console = ""
+    s.run(f"wait {START}", "server amx_plugin_updater rollback pu_sample", LIST, "server amx_plugin_updater install pu_sample", "wait 3", LIST)
+    s.printed("pu_sample 1.0.0: pu_sample: version 1.0.0 is restored and will work on the next map")
+    s.printed("pu_sample 1.0.0: pu_sample 1.1.0 is downloaded and will be installed when the map changes")
+    s.check("pu_sample 1.1.0: " not in s.console, "the new version is not shown before it is installed")
+    s.is_installed("pu_sample", "1.1.0", "new")
+    s.check(s.state("pu_sample")["previous"] == "1.0.0", "the right version is kept for a rollback")
+    s.run(f"wait {START}", LIST)
+    s.printed("pu_sample 1.1.0: the latest version is installed")
+
 
 @scenario
 def leaves_other_versions_alone(s):
-    s.config(pu_auto_install=1, pu_exclude="other pu_excluded.amxx")
+    s.config(pu_auto_install=1, pu_exclude="other PU_Excluded.amxx")
     s.sample("pu_same", "1.1.0")
     s.release("pu_same", "1.1.0")
     s.sample("pu_dev", "1.1.0-dev")
@@ -330,12 +345,13 @@ def restores_versions_that_do_not_start(s):
     for name, build in broken.items():
         s.sample(name)
         s.release(name, "1.1.0", s.args.tests / build)
-    s.run(f"wait {START}", MAP, f"wait {START}", "bot l say hello", "wait 3", LIST, "server amx_plugin_updater install all", "wait 3", MAP_BACK, f"wait {START}")
+    s.run(f"wait {START}", MAP, f"wait {START}", LIST, "bot l say hello", "wait 3", LIST, "server amx_plugin_updater install all", "wait 3", MAP_BACK, f"wait {START}")
     for name in broken:
         s.is_installed(name, "1.0.0", "old")
         s.logged(f"{name}: 1.1.0 is rejected: the new version did not start")
         s.logged(f"{name}: 1.0.0 is restored and will work from the next map")
         s.check(s.log().count(f"{name}: 1.1.0 is downloaded") == 1, f"{name} is not installed again")
+    s.printed("pu_fails 1.0.0: pu_fails 1.1.0 did not start, the previous version is restored")
     s.started("pu_missing", "1.0.0 old", "1.0.0 old")
     s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.1.0 new")
     s.run(f"wait {START}", "bot l say hello", "wait 3", LIST)
@@ -411,6 +427,45 @@ def respects_settings_changed_after_the_download(s):
     s.printed("pu_cancelled: the update to 1.1.0 is cancelled")
     for name in ("pu_switched_off", "pu_cancelled"):
         s.is_installed(name, "1.0.0", "old")
+
+    # The files are still here, but nothing promises to install them until somebody asks for it
+    s.config(pu_auto_install=0)
+    s.console = ""
+    s.run(f"wait {START}", LIST, MAP, f"wait {START}")
+    s.printed("pu_switched_off 1.0.0: pu_switched_off 1.1.0 is available")
+    s.check("is downloaded" not in s.console, "an update that will not be installed is not announced as downloaded")
+    s.is_installed("pu_switched_off", "1.0.0", "old")
+    s.run(f"wait {START}", "server amx_plugin_updater install PU_Switched_Off", "wait 3", LIST, MAP, f"wait {START}")
+    s.printed("pu_switched_off 1.1.0 is downloaded and will be installed when the map changes")
+    s.logged("pu_switched_off: 1.0.0 is replaced with 1.1.0, requested by the server console")
+    s.is_installed("pu_switched_off", "1.1.0", "new")
+
+
+@scenario
+def keeps_a_newer_version(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.run(f"wait {START}", "server pu_auto_install 0")
+    s.check(s.state("pu_sample")["stage"] == "downloaded", "the update waits")
+    s.sample("pu_sample", "2.0.0", "by hand")
+    s.console = ""
+    s.run(f"wait {START}", LIST, MAP, f"wait {START}")
+    s.printed("pu_sample 2.0.0: the latest version is installed")
+    s.is_installed("pu_sample", "2.0.0", "by hand")
+
+
+@scenario
+def continues_an_interrupted_download(s):
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.config(pu_check_interval=0)
+    (s.game / "test_url.txt").write_text(f"{s.http}/slow/{s.name}")
+    s.run(f"wait {START}", "server amx_plugin_updater install pu_sample", MAP, "wait 8", MAP_BACK, f"wait {START}")
+    s.logged("it will be repeated on the next one: pu_sample")
+    s.logged("pu_sample: 1.0.0 is replaced with 1.1.0, requested by the server console")
+    s.started("pu_sample", "1.0.0 old", "1.0.0 old", "1.1.0 new")
+    s.check("interrupted" not in s.state(), "it is repeated only once")
 
 
 @scenario
