@@ -81,7 +81,7 @@ The plugin creates `addons/amxmodx/configs/plugins/plugin_updater.cfg` on the fi
 | `pu_auto_install` | `0` | Install updates without asking: `1` to install, `0` to only report them |
 | `pu_exclude` | empty | Plugins to leave alone, separated by spaces |
 | `pu_access` | `l` | Flags of the admins who see the messages and may use the command. Empty for the server console only |
-| `pu_tag` | `PluginUpdater` | Tag before the messages, up to 31 bytes. Empty for no tag |
+| `pu_tag` | `PluginUpdater` | Tag before the messages, up to 31 bytes. The brackets are added by the plugin. Empty for no tag. Not used if all Slot32 plugins on the server have one tag, see below |
 
 An existing config is never overwritten. To get cvars added by a newer version, delete the file or add them by hand.
 
@@ -101,7 +101,7 @@ Important events are written to the usual log of AMX Mod X. To see more details 
 
 What all Slot32 plugins on the server have in common is set up once, in `addons/amxmodx/configs/slot32.ini`. The settings are [described on the website](https://slot32-amxx.github.io/settings/).
 
-One of them is a line with a link to the project in the console of the players, `console_ad = 0` turns it off.
+For example, `chat_tag` sets one tag in the chat for all plugins, and `console_ad = 0` turns off the line with a link to the project in the console of the players.
 
 ## Translations
 
