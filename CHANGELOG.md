@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `amx_plugin_updater install` also installs an update that was downloaded automatically before `pu_auto_install` was turned off. Before, it was announced on every map, but never installed.
+- A downloaded update no longer replaces a newer version that was installed by hand.
+- After a rollback `list` shows the version that will work from the next map, and the update can be installed again without waiting for that map.
+- An installation that was started by the command goes on if the map changes during the download.
+- `install all` says which versions it leaves out because they did not start or were rolled back.
+- Capital letters in `pu_exclude` and in the names after the commands do not matter.
+- Long lines are no longer cut in the console of an admin.
+
 ## 1.0.0 - 2026-12-24
 
 First release.
