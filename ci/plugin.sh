@@ -12,6 +12,7 @@ compile_tests() {
 	local source=$root/addons/amxmodx/scripting tests=$root/build/tests next=$root/build/next
 	compile "$root/tests/driver.sma" "$tests/driver.amxx"
 	compile "$root/tests/plugin_updater_local.sma" "$tests/plugin_updater_local.amxx" "-i$source"
+	compile "$root/tests/plugin_updater_settings.sma" "$tests/plugin_updater_settings.amxx" "-i$source"
 
 	compile_sample 1.0.0 SAMPLE_VERSION=100
 	compile_sample 1.1.0 SAMPLE_VERSION=110
