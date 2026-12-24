@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- A major version, for example 2.0.0 after 1.2.0, can be installed by the command after a warning: `amx_plugin_updater install <name> <version>`. Without the number it is only reported, whatever `pu_auto_install` is.
+
+### Changed
+
+- `install all` says which major versions it leaves out, and `list` shows the command that installs them.
+
+### Fixed
+
+- A regular update is no longer hidden by a major one. With 1.1.0 and 2.0.0 released, a server with 1.0.0 gets 1.1.0 first. The same is true for a fix of an old version that is released after a major one.
+- `rollback` no longer replaces files that were installed by hand after the last update.
+
 ## 1.0.1 - 2026-12-24
 
 ### Upgrading

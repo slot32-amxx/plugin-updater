@@ -15,6 +15,7 @@ AMX Mod X plugin for Counter-Strike 1.6 that checks for new versions of the [Slo
 - Installs updates when the map changes, no server restart is needed
 - Checks the size and SHA-256 of every downloaded file
 - Keeps the previous version and restores it if the new one does not start
+- Installs a major version only after an admin has confirmed it by its number
 
 ## Requirements
 
@@ -56,7 +57,8 @@ The command works in the console of the server and of the admins with a flag fro
 | --- | --- |
 | `amx_plugin_updater check` | Check for updates now |
 | `amx_plugin_updater list` | Show the plugins, their versions and updates |
-| `amx_plugin_updater install <name or all>` | Download an update and install it when the map changes |
+| `amx_plugin_updater install <name or all>` | Download an update and install it when the map changes. Major versions are left out |
+| `amx_plugin_updater install <name> <version>` | The same for exactly this version. This is how a major version is confirmed |
 | `amx_plugin_updater rollback <name>` | Cancel a downloaded update or restore the previous version from the next map |
 
 The name is the name of the file without `.amxx`, for example `resetscore`.
@@ -70,6 +72,22 @@ resetscore: [1/2] resetscore.amxx, 10658 bytes, SHA-256 matches
 resetscore: [2/2] resetscore.txt, 12904 bytes, SHA-256 matches
 resetscore: 1.2.0 is downloaded and will be installed at the end of the map, requested by the server console
 ```
+
+### Major versions
+
+A version with a new first number, for example 2.0.0 after 1.2.0, may have other settings or requirements. It is never installed without a confirmation, neither by `pu_auto_install` nor by `install all`. The list shows where to read about the changes and which command installs it:
+
+```
+resetscore 1.2.0: resetscore 2.0.0 is available, a major version. Console command: amx_plugin_updater
+  https://github.com/slot32-amxx/resetscore/releases
+  Settings or requirements may have changed. To install it:
+  amx_plugin_updater install resetscore 2.0.0
+```
+
+- If there is a regular update too, for example 1.3.0, it goes first: the chat offers only 1.3.0, unless you have rolled it back, and `install resetscore` installs it. The list shows both.
+- If a newer version appears after you have read about 2.0.0, the command with the old number installs nothing and the list shows the new one.
+- A confirmed version that waits for the end of the map is not replaced with a regular one, unless you name the number of that one. `rollback` cancels it.
+- Configs are not changed. If the new version does not start, the previous one is restored as usual.
 
 ## Configuration
 
@@ -97,8 +115,9 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 ### What it changes on the server
 
 - Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, the old file stays in the backup.
-- A version with a new first number needs manual steps, so it is only reported.
+- A version with a new first number is installed only by its name and number, see [Major versions](#major-versions).
 - A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
+- `rollback` restores the version that the last update has replaced. If you have replaced the files by hand since then, it does nothing.
 - PluginUpdater installs its own updates only by the command. If its new version does not start, copy the old files back by hand.
 - Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`.
 

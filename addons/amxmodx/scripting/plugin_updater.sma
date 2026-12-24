@@ -39,7 +39,7 @@ const HTTP_TIMEOUT = 30000;
 const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 
-new const COMMAND_USAGE[] = "<check | list | install <name or all> | rollback <name>>";
+new const COMMAND_USAGE[] = "<check | list | install <name or all> [version] | rollback <name>>";
 
 // What a release may contain, FILE_KEYS are the names in the state file
 enum
@@ -53,12 +53,23 @@ new const FILE_KEYS[File_Count][] = { "plugin", "lang" };
 new const FILE_EXTENSIONS[File_Count][] = { "amxx", "txt" };
 new const FILE_DIRS[File_Count][] = { "plugins", "data/lang" };
 
-const REQUEST_MANIFEST = -1;
+// What is requested besides the files of a release
+const REQUEST_VERSIONS = -1;
+const REQUEST_LATEST = -2;
+const REQUEST_MANIFEST = -3;
 
 enum _:RequestData
 {
 	Request_Name[NAME_SIZE],
-	Request_File
+	Request_File,
+	Request_Version[VERSION_SIZE]
+};
+
+// The newest releases for a plugin, empty if it already has them. A major one has another first number
+enum _:Offer
+{
+	Offer_Regular[VERSION_SIZE],
+	Offer_Major[VERSION_SIZE]
 };
 
 enum _:Release
@@ -99,6 +110,8 @@ new g_iRequests;
 new g_iCaller;
 new g_szCaller[CALLER_SIZE];
 new g_szInstall[NAME_SIZE];
+// The number after the name in the command. Nothing else confirms a major version
+new g_szConfirmed[VERSION_SIZE];
 
 // Runs before plugin_init of the other plugins: if one of them crashes the server there, the next start knows it.
 // Not in plugin_natives: get_localinfo there breaks the loading of the plugins below this one, AMX Mod X keeps
@@ -186,13 +199,13 @@ public OnTimer()
 	{
 		g_bAutomatic = true;
 		copy(g_szCaller, charsmax(g_szCaller), "the automatic check");
-		StartCheck("");
+		StartCheck("", "");
 	}
 }
 
 public CmdUpdater(const id)
 {
-	new szAction[16], szName[NAME_SIZE];
+	new szAction[16], szName[NAME_SIZE], szVersion[VERSION_SIZE], iVersion[3];
 
 	if (!HasAccess(id))
 	{
@@ -202,6 +215,7 @@ public CmdUpdater(const id)
 
 	read_argv(1, szAction, charsmax(szAction));
 	read_argv(2, szName, charsmax(szName));
+	read_argv(3, szVersion, charsmax(szVersion));
 	strtolower(szName);
 
 	if (equal(szAction, "list"))
@@ -210,16 +224,16 @@ public CmdUpdater(const id)
 	}
 	else if (equal(szAction, "check"))
 	{
-		CheckByCommand(id, "");
+		CheckByCommand(id, "", "");
 	}
-	else if (equal(szAction, "install") && szName[0])
+	else if (equal(szAction, "install") && szName[0] && (!szVersion[0] || (!equal(szName, "all") && ParseVersion(szVersion, iVersion))))
 	{
 		if (!equal(szName, "all") && !IsKnownPlugin(id, szName))
 		{
 			return PLUGIN_HANDLED;
 		}
 
-		CheckByCommand(id, szName);
+		CheckByCommand(id, szName, szVersion);
 	}
 	else if (equal(szAction, "rollback") && szName[0])
 	{
@@ -266,7 +280,7 @@ bool:IsKnownPlugin(const id, const szName[])
 
 // ---- Checking and downloading
 
-CheckByCommand(const id, const szInstall[])
+CheckByCommand(const id, const szInstall[], const szConfirmed[])
 {
 	if (!g_bReady || g_bChecking)
 	{
@@ -279,21 +293,22 @@ CheckByCommand(const id, const szInstall[])
 	g_bAutomatic = false;
 	g_iCaller = id ? get_user_userid(id) : 0;
 	DescribeCaller(id, g_szCaller, charsmax(g_szCaller));
-	StartCheck(szInstall);
+	StartCheck(szInstall, szConfirmed);
 }
 
-StartCheck(const szInstall[])
+StartCheck(const szInstall[], const szConfirmed[])
 {
-	new szName[NAME_SIZE], szVersion[VERSION_SIZE], szUrl[256];
+	new szName[NAME_SIZE], szVersion[VERSION_SIZE];
 
 	copy(g_szInstall, charsmax(g_szInstall), szInstall);
+	copy(g_szConfirmed, charsmax(g_szConfirmed), szConfirmed);
 	g_bChecking = true;
 	g_bFailed = false;
 
 	if (g_szInstall[0])
 	{
-		log_amx("Looking for updates to install: %s, requested by %s", g_szInstall, g_szCaller);
-		ShowToCaller(fmt("Looking for updates to install: %s", g_szInstall));
+		log_amx("Looking for updates to install: %s%s%s, requested by %s", g_szInstall, g_szConfirmed[0] ? " " : "", g_szConfirmed, g_szCaller);
+		ShowToCaller(fmt("Looking for updates to install: %s%s%s", g_szInstall, g_szConfirmed[0] ? " " : "", g_szConfirmed));
 	}
 	else
 	{
@@ -322,9 +337,9 @@ StartCheck(const szInstall[])
 			continue;
 		}
 
-		GetRepositoryUrl(szName, szUrl, charsmax(szUrl));
-		add(szUrl, charsmax(szUrl), "/releases/latest/download/manifest.json");
-		SendRequest(szUrl, szName, REQUEST_MANIFEST);
+		// The latest release may be a major one and hide the others, so the versions are in a file of their own.
+		// It is in the release "dev", because the files of the other releases never change
+		SendRequest("releases/download/dev/versions.json", szName, REQUEST_VERSIONS);
 	}
 
 	CloseRequest();
@@ -342,14 +357,16 @@ RememberInstall()
 	GetPrintableCaller(szCaller, charsmax(szCaller));
 
 	json_object_set_string(g_jState, "interrupted.install", g_szInstall, true);
+	json_object_set_string(g_jState, "interrupted.version", g_szConfirmed, true);
 	json_object_set_string(g_jState, "interrupted.requested_by", szCaller, true);
 	log_amx("The map has changed during the download, it will be repeated on the next one: %s", g_szInstall);
 }
 
 ResumeInstall()
 {
-	new szInstall[NAME_SIZE];
+	new szInstall[NAME_SIZE], szConfirmed[VERSION_SIZE];
 	json_object_get_string(g_jState, "interrupted.install", szInstall, charsmax(szInstall), true);
+	json_object_get_string(g_jState, "interrupted.version", szConfirmed, charsmax(szConfirmed), true);
 
 	if (!szInstall[0])
 	{
@@ -364,7 +381,7 @@ ResumeInstall()
 
 	g_bAutomatic = false;
 	g_iCaller = 0;
-	StartCheck(szInstall);
+	StartCheck(szInstall, szConfirmed);
 }
 
 bool:IsWholeLine()
@@ -372,13 +389,17 @@ bool:IsWholeLine()
 	return !g_szInstall[0] || equal(g_szInstall, "all");
 }
 
-SendRequest(const szUrl[], const szName[], const iFile)
+// The path is inside the repository of the plugin
+SendRequest(const szPath[], const szName[], const iFile, const szVersion[] = "")
 {
-	new aRequest[RequestData];
+	new aRequest[RequestData], szUrl[256];
 	new EzHttpOptions:iOptions = ezhttp_create_options();
 
 	copy(aRequest[Request_Name], charsmax(aRequest[Request_Name]), szName);
 	aRequest[Request_File] = iFile;
+	copy(aRequest[Request_Version], charsmax(aRequest[Request_Version]), szVersion);
+	GetRepositoryUrl(szName, szUrl, charsmax(szUrl));
+	format(szUrl, charsmax(szUrl), "%s/%s", szUrl, szPath);
 
 	ezhttp_option_set_user_agent(iOptions, PLUGIN_NAME);
 	ezhttp_option_set_connect_timeout(iOptions, HTTP_TIMEOUT);
@@ -394,9 +415,15 @@ public OnResponse(const EzHttpRequest:iRequest)
 	new aRequest[RequestData];
 	ezhttp_get_user_data(iRequest, aRequest);
 
-	new bool:bDone = (aRequest[Request_File] == REQUEST_MANIFEST)
-		? OnManifest(iRequest, aRequest[Request_Name])
-		: OnFile(iRequest, aRequest[Request_Name], aRequest[Request_File]);
+	new bool:bDone;
+
+	switch (aRequest[Request_File])
+	{
+		case REQUEST_VERSIONS: bDone = OnVersions(iRequest, aRequest[Request_Name]);
+		case REQUEST_LATEST: bDone = OnLatest(iRequest, aRequest[Request_Name]);
+		case REQUEST_MANIFEST: bDone = OnManifest(iRequest, aRequest[Request_Name], aRequest[Request_Version]);
+		default: bDone = OnFile(iRequest, aRequest[Request_Name], aRequest[Request_File]);
+	}
 
 	if (!bDone)
 	{
@@ -473,15 +500,27 @@ bool:IsResponseGood(const EzHttpRequest:iRequest, const szName[])
 	return true;
 }
 
-bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
+bool:IsMissing(const EzHttpRequest:iRequest)
+{
+	return ezhttp_get_error_code(iRequest) == EZH_OK && ezhttp_get_http_code(iRequest) == HTTP_NOT_FOUND;
+}
+
+JSON:ParseResponse(const EzHttpRequest:iRequest)
 {
 	static szData[4096];
-	new aRelease[Release], szCurrent[VERSION_SIZE];
+	ezhttp_get_data(iRequest, szData, charsmax(szData));
+	return json_parse(szData);
+}
 
-	// Not an error: the plugin may have no releases for the updater yet
-	if (ezhttp_get_error_code(iRequest) == EZH_OK && ezhttp_get_http_code(iRequest) == HTTP_NOT_FOUND)
+// versions.json names the newest release for every first number
+bool:OnVersions(const EzHttpRequest:iRequest, const szName[])
+{
+	new szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], aOffer[Offer];
+
+	// The plugin has had no releases since the file was introduced
+	if (IsMissing(iRequest))
 	{
-		ReportDetail("%s: the latest release has no manifest.json", szName);
+		SendRequest("releases/latest/download/manifest.json", szName, REQUEST_LATEST);
 		return true;
 	}
 
@@ -490,31 +529,91 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 		return false;
 	}
 
-	ezhttp_get_data(iRequest, szData, charsmax(szData));
+	new JSON:jVersions = ParseResponse(iRequest);
+	new bool:bValid = FindPlugin(szName, szCurrent) != -1 && ReadVersions(jVersions, szName, szCurrent);
 
-	new JSON:jManifest = json_parse(szData);
-	new bool:bValid = ReadManifest(jManifest, szName, aRelease);
-
-	if (jManifest != Invalid_JSON)
+	if (jVersions != Invalid_JSON)
 	{
-		json_free(jManifest);
+		json_free(jVersions);
 	}
 
-	if (!bValid || FindPlugin(szName, szCurrent) == -1)
+	if (!bValid)
+	{
+		return false;
+	}
+
+	ReportOffer(szName, szCurrent, aOffer);
+
+	if (ChooseVersion(szName, aOffer, szVersion))
+	{
+		SendRequest(fmt("releases/download/v%s/manifest.json", szVersion), szName, REQUEST_MANIFEST, szVersion);
+	}
+
+	return true;
+}
+
+bool:ReadVersions(const JSON:jVersions, const szName[], const szCurrent[])
+{
+	new szText[VERSION_SIZE], szLatest[VERSION_SIZE], szRegular[VERSION_SIZE];
+
+	if (!CheckFormat(jVersions, szName, "versions.json"))
+	{
+		return false;
+	}
+
+	new JSON:jList = json_object_get_value(jVersions, "versions");
+	new bool:bValid = json_is_array(jList);
+
+	for (new i, iCount = bValid ? json_array_get_count(jList) : 0; i < iCount && bValid; i++)
+	{
+		json_array_get_string(jList, i, szText, charsmax(szText));
+		bValid = IsReleaseVersion(szText);
+
+		CopyNewer(szLatest, szText);
+
+		if (!IsMajorUpdate(szCurrent, szText))
+		{
+			CopyNewer(szRegular, szText);
+		}
+	}
+
+	if (jList != Invalid_JSON)
+	{
+		json_free(jList);
+	}
+
+	if (!bValid)
+	{
+		Report("%s: versions.json is not valid", szName);
+		return false;
+	}
+
+	WriteState(szName, "latest", szLatest);
+	WriteState(szName, "regular", szRegular);
+	return true;
+}
+
+// Without versions.json only the latest release is known
+bool:OnLatest(const EzHttpRequest:iRequest, const szName[])
+{
+	new aRelease[Release], szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], aOffer[Offer];
+
+	// Not an error: the plugin may have no releases for the updater yet
+	if (IsMissing(iRequest))
+	{
+		ReportDetail("%s: the latest release has no manifest.json", szName);
+		return true;
+	}
+
+	if (!ReadRelease(iRequest, szName, aRelease) || FindPlugin(szName, szCurrent) == -1)
 	{
 		return false;
 	}
 
 	WriteState(szName, "latest", aRelease[Release_Version]);
+	ReportOffer(szName, szCurrent, aOffer);
 
-	if (CompareVersions(aRelease[Release_Version], szCurrent) <= 0)
-	{
-		return true;
-	}
-
-	Report("%s: %s is available, installed %s", szName, aRelease[Release_Version], szCurrent);
-
-	if (ShouldDownload(szName, szCurrent, aRelease[Release_Version]))
+	if (ChooseVersion(szName, aOffer, szVersion) && equal(szVersion, aRelease[Release_Version]) && ShouldDownload(szName, szCurrent, szVersion))
 	{
 		StartDownload(szName, aRelease);
 	}
@@ -522,30 +621,95 @@ bool:OnManifest(const EzHttpRequest:iRequest, const szName[])
 	return true;
 }
 
-bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
+bool:OnManifest(const EzHttpRequest:iRequest, const szName[], const szVersion[])
 {
-	new szText[HASH_SIZE], iVersion[3];
+	new aRelease[Release], szCurrent[VERSION_SIZE];
 
-	if (!json_is_object(jManifest))
+	if (!ReadRelease(iRequest, szName, aRelease) || FindPlugin(szName, szCurrent) == -1)
+	{
+		return false;
+	}
+
+	if (!equal(aRelease[Release_Version], szVersion))
 	{
 		Report("%s: manifest.json is not valid", szName);
 		return false;
 	}
 
-	new bool:bKnown = json_object_get_number(jManifest, "schema") == MANIFEST_SCHEMA;
+	if (ShouldDownload(szName, szCurrent, szVersion))
+	{
+		StartDownload(szName, aRelease);
+	}
+
+	return true;
+}
+
+bool:ReadRelease(const EzHttpRequest:iRequest, const szName[], aRelease[Release])
+{
+	if (!IsResponseGood(iRequest, szName))
+	{
+		return false;
+	}
+
+	new JSON:jManifest = ParseResponse(iRequest);
+	new bool:bValid = ReadManifest(jManifest, szName, aRelease);
+
+	if (jManifest != Invalid_JSON)
+	{
+		json_free(jManifest);
+	}
+
+	return bValid;
+}
+
+// Both files begin with the same fields
+bool:CheckFormat(const JSON:jFile, const szName[], const szFile[])
+{
+	new szText[NAME_SIZE];
+
+	if (!json_is_object(jFile))
+	{
+		Report("%s: %s is not valid", szName, szFile);
+		return false;
+	}
+
+	new bool:bKnown = json_object_get_number(jFile, "schema") == MANIFEST_SCHEMA;
 	WriteStateNumber("unknown_format", !bKnown, szName);
 
 	if (!bKnown)
 	{
-		Report("%s: manifest.json has an unknown format, update %s first", szName, PLUGIN_NAME);
+		Report("%s: %s has an unknown format, update %s first", szName, szFile, PLUGIN_NAME);
 		return false;
 	}
 
-	json_object_get_string(jManifest, "plugin", szText, charsmax(szText));
+	json_object_get_string(jFile, "plugin", szText, charsmax(szText));
+
+	if (!equal(szText, szName))
+	{
+		Report("%s: %s is not valid", szName, szFile);
+		return false;
+	}
+
+	return true;
+}
+
+// The version becomes a part of the address, and a release is never a development build
+bool:IsReleaseVersion(const szVersion[])
+{
+	new iVersion[3];
+	return ParseVersion(szVersion, iVersion) && contain(szVersion, "+") == -1;
+}
+
+bool:ReadManifest(const JSON:jManifest, const szName[], aRelease[Release])
+{
+	if (!CheckFormat(jManifest, szName, "manifest.json"))
+	{
+		return false;
+	}
+
 	json_object_get_string(jManifest, "version", aRelease[Release_Version], charsmax(aRelease[Release_Version]));
 
-	// The version becomes a part of the address, and a release is never a development build
-	if (!equal(szText, szName) || !ParseVersion(aRelease[Release_Version], iVersion) || contain(aRelease[Release_Version], "+") != -1 || !json_object_has_value(jManifest, "files", JSONArray))
+	if (!IsReleaseVersion(aRelease[Release_Version]) || !json_object_has_value(jManifest, "files", JSONArray))
 	{
 		Report("%s: manifest.json is not valid", szName);
 		return false;
@@ -608,14 +772,77 @@ bool:ReadManifestFile(const JSON:jFile, const szName[], aRelease[Release])
 	return false;
 }
 
-bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
+// Fills in what the state file knows about newer releases. PluginUpdater 1.0 wrote only the latest one
+GetOffer(const szName[], const szCurrent[], aOffer[Offer])
 {
-	new szText[VERSION_SIZE];
+	new const KEYS[][] = { "latest", "regular" };
+	new szVersion[VERSION_SIZE];
 
-	if (IsMajorUpdate(szCurrent, szLatest))
+	aOffer[Offer_Regular][0] = aOffer[Offer_Major][0] = EOS;
+
+	for (new i; i < sizeof(KEYS); i++)
 	{
+		ReadState(szName, KEYS[i], szVersion, charsmax(szVersion));
+
+		if (!szVersion[0] || CompareVersions(szVersion, szCurrent) <= 0)
+		{
+			continue;
+		}
+
+		if (!IsMajorUpdate(szCurrent, szVersion))
+		{
+			CopyNewer(aOffer[Offer_Regular], szVersion);
+		}
+		else
+		{
+			CopyNewer(aOffer[Offer_Major], szVersion);
+		}
+	}
+}
+
+ReportOffer(const szName[], const szCurrent[], aOffer[Offer])
+{
+	GetOffer(szName, szCurrent, aOffer);
+
+	if (aOffer[Offer_Regular][0])
+	{
+		Report("%s: %s is available, installed %s", szName, aOffer[Offer_Regular], szCurrent);
+	}
+
+	if (aOffer[Offer_Major][0])
+	{
+		Report("%s: %s is available, installed %s", szName, aOffer[Offer_Major], szCurrent);
+	}
+}
+
+// A major version is chosen only by its number: the admin has to confirm exactly the version from the warning
+bool:ChooseVersion(const szName[], const aOffer[Offer], szVersion[VERSION_SIZE])
+{
+	if (g_szConfirmed[0])
+	{
+		copy(szVersion, charsmax(szVersion), g_szConfirmed);
+
+		if (equal(szVersion, aOffer[Offer_Regular]) || equal(szVersion, aOffer[Offer_Major]))
+		{
+			return true;
+		}
+
+		Report("%s: %s is not among the versions that can be installed now", szName, szVersion);
 		return false;
 	}
+
+	if (g_szInstall[0] && aOffer[Offer_Major][0])
+	{
+		Report("%s: %s is a major version, it is installed only by its name and number", szName, aOffer[Offer_Major]);
+	}
+
+	copy(szVersion, charsmax(szVersion), aOffer[Offer_Regular]);
+	return szVersion[0] != EOS;
+}
+
+bool:ShouldDownload(const szName[], const szCurrent[], const szVersion[])
+{
+	new szTarget[VERSION_SIZE];
 
 	if (!equal(g_szInstall, szName))
 	{
@@ -625,13 +852,11 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
 			return false;
 		}
 
-		ReadState(szName, "blocked", szText, charsmax(szText));
-
-		if (equal(szText, szLatest))
+		if (IsMarked(szName, "blocked", szVersion))
 		{
 			if (g_szInstall[0])
 			{
-				Report("%s: %s did not start or was rolled back, it is installed only by its name", szName, szLatest);
+				Report("%s: %s did not start or was rolled back, it is installed only by its name", szName, szVersion);
 			}
 
 			return false;
@@ -643,11 +868,12 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szLatest[])
 		return true;
 	}
 
-	ReadState(szName, "target", szText, charsmax(szText));
+	ReadState(szName, "target", szTarget, charsmax(szTarget));
 
-	if (!equal(szText, szLatest))
+	if (!equal(szTarget, szVersion))
 	{
-		return true;
+		// A major version that somebody has confirmed is not replaced with a regular one, unless its number is named
+		return g_szConfirmed[0] || !IsMajorUpdate(szCurrent, szTarget) || !IsUpdateReady(szName, szCurrent);
 	}
 
 	// Already here. The command allows to install also what was downloaded automatically
@@ -700,14 +926,11 @@ StartDownload(const szName[], const aRelease[Release])
 
 DownloadFile(const szName[], const iFile)
 {
-	new szUrl[256], szVersion[VERSION_SIZE];
+	new szVersion[VERSION_SIZE];
 
 	// Not from "latest": a newer release may appear after the manifest has been read
-	GetRepositoryUrl(szName, szUrl, charsmax(szUrl));
 	ReadState(szName, "target", szVersion, charsmax(szVersion));
-	format(szUrl, charsmax(szUrl), "%s/releases/download/v%s/%s.%s", szUrl, szVersion, szName, FILE_EXTENSIONS[iFile]);
-
-	SendRequest(szUrl, szName, iFile);
+	SendRequest(fmt("releases/download/v%s/%s.%s", szVersion, szName, FILE_EXTENSIONS[iFile]), szName, iFile);
 }
 
 bool:OnFile(const EzHttpRequest:iRequest, const szName[], const iFile)
@@ -828,6 +1051,7 @@ Install(const szName[], const szCurrent[])
 	DeleteStoredFiles(DIR_BACKUP, szName);
 	WriteState(szName, "stage", STAGE_INSTALLING);
 	WriteState(szName, "previous", szCurrent);
+	WriteState(szName, "installed", szTarget);
 
 	// Without this record nobody would restore the old files after a crash
 	if (!SaveState())
@@ -1026,7 +1250,7 @@ ConfirmUpdates()
 
 			ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 			WriteState(szName, "stage", STAGE_NONE);
-			WriteState(szName, "failed", "");
+			WriteState(szName, GetMark("failed", szPrevious, szTarget), "");
 			TrieSetCell(g_tUpdated, szName, 1);
 			log_amx("%s: %s has started, %s is kept for a rollback", szName, szTarget, szPrevious);
 		}
@@ -1053,8 +1277,41 @@ RejectUpdate(const szName[], const szReason[])
 	}
 
 	WriteState(szName, "stage", STAGE_NONE);
-	WriteState(szName, "blocked", szTarget);
-	WriteState(szName, "failed", szTarget);
+	WriteState(szName, GetMark("blocked", szPrevious, szTarget), szTarget);
+	WriteState(szName, GetMark("failed", szPrevious, szTarget), szTarget);
+}
+
+// A major version has marks of its own, otherwise a rejected regular one would be forgotten and installed again
+GetMark(const szMark[], const szFrom[], const szVersion[])
+{
+	new szKey[16];
+	formatex(szKey, charsmax(szKey), "%s%s", szMark, IsMajorUpdate(szFrom, szVersion) ? "_major" : "");
+	return szKey;
+}
+
+bool:IsMarked(const szName[], const szMark[], const szVersion[])
+{
+	new szRegular[VERSION_SIZE], szMajor[VERSION_SIZE];
+
+	ReadState(szName, szMark, szRegular, charsmax(szRegular));
+	ReadState(szName, fmt("%s_major", szMark), szMajor, charsmax(szMajor));
+	return szVersion[0] && (equal(szRegular, szVersion) || equal(szMajor, szVersion));
+}
+
+// The files may have been replaced by hand after the update, then the backup is not the previous version any more
+bool:IsBackupRight(const szName[], const szCurrent[])
+{
+	new szInstalled[VERSION_SIZE];
+	ReadState(szName, "installed", szInstalled, charsmax(szInstalled));
+
+	if (szInstalled[0])
+	{
+		return bool:equal(szInstalled, szCurrent);
+	}
+
+	// PluginUpdater 1.0 did not write it, and its target may also be a later update that was cancelled
+	ReadState(szName, "target", szInstalled, charsmax(szInstalled));
+	return CompareVersions(szCurrent, szInstalled) <= 0;
 }
 
 RollBack(const id, const szName[])
@@ -1075,7 +1332,7 @@ RollBack(const id, const szName[])
 		ReadState(szName, "target", szVersion, charsmax(szVersion));
 		DeleteStoredFiles(DIR_DOWNLOAD, szName);
 		WriteState(szName, "stage", STAGE_NONE);
-		WriteState(szName, "blocked", szVersion);
+		WriteState(szName, GetMark("blocked", szCurrent, szVersion), szVersion);
 		SaveState();
 
 		log_amx("%s: the update to %s is cancelled by %s", szName, szVersion, szCaller);
@@ -1085,14 +1342,14 @@ RollBack(const id, const szName[])
 
 	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 
-	if (!szPrevious[0] || !Restore(szName))
+	if (!szPrevious[0] || !IsBackupRight(szName, szCurrent) || !Restore(szName))
 	{
 		Reply(id, "PU_NO_BACKUP", szName);
 		return;
 	}
 
 	WriteState(szName, "stage", STAGE_NONE);
-	WriteState(szName, "blocked", szCurrent);
+	WriteState(szName, GetMark("blocked", szPrevious, szCurrent), szCurrent);
 	SaveState();
 
 	TrieSetString(g_tRestored, szName, szPrevious);
@@ -1107,8 +1364,9 @@ RollBack(const id, const szName[])
 // Finds the message that describes the plugin. Returns true if the admins should see it without asking
 bool:GetStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVersion[VERSION_SIZE])
 {
-	new szText[VERSION_SIZE];
+	new aOffer[Offer];
 
+	GetOffer(szName, szCurrent, aOffer);
 	ReadState(szName, "latest", szVersion, charsmax(szVersion));
 
 	if (IsExcluded(szName))
@@ -1130,9 +1388,19 @@ bool:GetStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVer
 		return true;
 	}
 
-	ReadState(szName, "failed", szText, charsmax(szText));
+	// Both may be there, the regular one goes first
+	if (aOffer[Offer_Regular][0])
+	{
+		copy(szVersion, charsmax(szVersion), aOffer[Offer_Regular]);
+	}
+	else if (aOffer[Offer_Major][0])
+	{
+		copy(szVersion, charsmax(szVersion), aOffer[Offer_Major]);
+	}
 
-	if (szText[0] && equal(szText, szVersion) && CompareVersions(szVersion, szCurrent) > 0)
+	new bool:bOffered = aOffer[Offer_Regular][0] || aOffer[Offer_Major][0];
+
+	if (bOffered && IsMarked(szName, "failed", szVersion))
 	{
 		copy(szKey, iKeySize, "PU_NOT_STARTED");
 		return true;
@@ -1151,22 +1419,48 @@ bool:GetStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVer
 		return false;
 	}
 
-	if (CompareVersions(szVersion, szCurrent) <= 0)
+	if (!bOffered)
 	{
 		copy(szKey, iKeySize, "PU_LATEST");
 		return false;
 	}
 
-	copy(szKey, iKeySize, IsMajorUpdate(szCurrent, szVersion) ? "PU_MAJOR" : "PU_AVAILABLE");
-	ReadState(szName, "blocked", szText, charsmax(szText));
+	copy(szKey, iKeySize, aOffer[Offer_Regular][0] ? "PU_AVAILABLE" : "PU_MAJOR");
 
 	// Whoever has rolled the version back knows about it
-	return !equal(szText, szVersion);
+	return !IsMarked(szName, "blocked", szVersion);
+}
+
+// Finds the major version that can be installed now, whatever GetStatus() says about the plugin.
+// The admins do not need it while there is a regular one, unless one of the two was rejected
+bool:GetMajorStatus(const szName[], const szCurrent[], szKey[], const iKeySize, szVersion[VERSION_SIZE], &bool:bTell = false)
+{
+	new aOffer[Offer], szTarget[VERSION_SIZE];
+
+	GetOffer(szName, szCurrent, aOffer);
+	copy(szVersion, charsmax(szVersion), aOffer[Offer_Major]);
+
+	if (!szVersion[0] || IsExcluded(szName) || ReadStateNumber("unknown_format", szName))
+	{
+		return false;
+	}
+
+	ReadState(szName, "target", szTarget, charsmax(szTarget));
+
+	if (IsUpdateReady(szName, szCurrent) && IsMajorUpdate(szCurrent, szTarget))
+	{
+		return false;
+	}
+
+	new bool:bFailed = IsMarked(szName, "failed", szVersion);
+	copy(szKey, iKeySize, bFailed ? "PU_NOT_STARTED" : "PU_MAJOR");
+	bTell = bFailed || (IsMarked(szName, "blocked", aOffer[Offer_Regular]) && !IsMarked(szName, "blocked", szVersion));
+	return true;
 }
 
 ReportToChat(const id)
 {
-	new szName[NAME_SIZE], szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], szKey[32];
+	new szName[NAME_SIZE], szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], szKey[32], szMajor[VERSION_SIZE], bool:bTell;
 
 	for (new i, iCount = get_pluginsnum(); i < iCount; i++)
 	{
@@ -1184,12 +1478,17 @@ ReportToChat(const id)
 		{
 			s32_print(id, "%l", szKey, szName, szVersion);
 		}
+
+		if (GetMajorStatus(szName, szCurrent, szKey, charsmax(szKey), szMajor, bTell) && bTell && !equal(szMajor, szVersion))
+		{
+			s32_print(id, "%l", szKey, szName, szMajor);
+		}
 	}
 }
 
 PrintList(const id)
 {
-	new szName[NAME_SIZE], szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], szKey[32], szUrl[256];
+	new szName[NAME_SIZE], szCurrent[VERSION_SIZE], szVersion[VERSION_SIZE], szKey[32], szMajor[VERSION_SIZE], szUrl[256];
 
 	for (new i, iCount = get_pluginsnum(); i < iCount; i++)
 	{
@@ -1201,11 +1500,20 @@ PrintList(const id)
 		GetStatus(szName, szCurrent, szKey, charsmax(szKey), szVersion);
 		console_print(id, "%s %s: %L", szName, szCurrent, id, szKey, szName, szVersion);
 
-		if (equal(szKey, "PU_MAJOR"))
+		if (!GetMajorStatus(szName, szCurrent, szKey, charsmax(szKey), szMajor))
 		{
-			GetRepositoryUrl(szName, szUrl, charsmax(szUrl));
-			console_print(id, "  %s/releases", szUrl);
+			continue;
 		}
+
+		if (!equal(szMajor, szVersion))
+		{
+			console_print(id, "%s %s: %L", szName, szCurrent, id, szKey, szName, szMajor);
+		}
+
+		GetRepositoryUrl(szName, szUrl, charsmax(szUrl));
+		console_print(id, "  %s/releases", szUrl);
+		console_print(id, "  %L", id, "PU_CONFIRM");
+		console_print(id, "  amx_plugin_updater install %s %s", szName, szMajor);
 	}
 }
 
@@ -1403,6 +1711,14 @@ CompareVersions(const szFirst[], const szSecond[])
 	}
 
 	return 0;
+}
+
+CopyNewer(szVersion[], const szOther[])
+{
+	if (!szVersion[0] || CompareVersions(szOther, szVersion) > 0)
+	{
+		copy(szVersion, VERSION_SIZE - 1, szOther);
+	}
 }
 
 bool:IsMajorUpdate(const szCurrent[], const szLatest[])

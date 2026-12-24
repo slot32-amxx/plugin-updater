@@ -24,6 +24,7 @@ MAP = "server changelevel de_dust"
 MAP_BACK = "server changelevel de_dust2"
 CHECK = "server amx_plugin_updater check"
 LIST = "server amx_plugin_updater list"
+INSTALL = "server amx_plugin_updater install"
 
 
 def scenario(function):
@@ -92,8 +93,9 @@ class Server:
     def lang(self, name):
         return self.amxx / f"data/lang/{name}.txt"
 
-    def release(self, name, version, build=None, change=None, files=("amxx", "txt")):
-        """Publishes a release. The change function may spoil the manifest or the files."""
+    def release(self, name, version, build=None, change=None, files=("amxx", "txt"), listed=True):
+        """Publishes a release. The change function may spoil the manifest or the files. The CI does not put a fix of an old
+        version in the place of the latest release and lists the newest version for every first number in versions.json."""
         repository = self.web / name.replace("_", "-") / "releases"
         assets = {f"{name}.amxx": Path(build or self.args.tests / f"sample_{version}.amxx").read_bytes()}
         if "txt" in files:
@@ -104,7 +106,14 @@ class Server:
              "sha256": hashlib.sha256(data).hexdigest()} for asset, data in assets.items()]}
         if change:
             change(manifest, assets)
-        for directory in (repository / "latest/download", repository / f"download/v{version}"):
+        number = lambda text: [int(part) for part in text.split(".")]
+        versions = sorted({path.name[1:] for path in repository.glob("download/v*")} | {version}, key=number)
+        if listed:
+            (repository / "download/dev").mkdir(parents=True, exist_ok=True)
+            newest = list({number(text)[0]: text for text in versions}.values())
+            (repository / "download/dev/versions.json").write_text(json.dumps({"schema": 1, "plugin": name, "versions": newest}))
+        directories = [repository / f"download/v{version}"] + ([repository / "latest/download"] if version == versions[-1] else [])
+        for directory in directories:
             shutil.rmtree(directory, ignore_errors=True)
             directory.mkdir(parents=True)
             text = manifest if isinstance(manifest, str) else json.dumps(manifest, indent=2)
@@ -279,16 +288,204 @@ def leaves_other_versions_alone(s):
     s.not_logged("pu_excluded:")
     s.logged("Looking for updates, requested by the automatic check")
     s.logged("pu_no_release: the latest release has no manifest.json")
-    for text in ("pu_major 1.0.0: pu_major 2.0.0 is available, but it has to be installed by hand", "/pu-major/releases",
+    for text in ("pu_major 1.0.0: pu_major 2.0.0 is available, a major version", "/pu-major/releases",
                  "pu_same 1.1.0: the latest version is installed", "pu_dev 1.1.0+a1b2c3d: the latest version is installed",
                  "pu_older 1.1.0: the latest version is installed", "pu_excluded 1.0.0: excluded in the pu_exclude setting",
                  "pu_no_release 1.0.0: no information about releases", "unknown: there is no such plugin", "../admin: there is no such plugin"):
         s.printed(text)
-    s.check("pu_major 2.0.0 is available, but" in s.text("chat.log"), "an admin sees the major version in the chat")
+    s.check("pu_major 2.0.0 is available, a major version" in s.text("chat.log"), "an admin sees the major version in the chat")
+
+
+@scenario
+def offers_the_regular_version_first(s):
+    for name in ("pu_both", "pu_all"):
+        s.sample(name)
+        s.release(name, "1.1.0")
+        s.release(name, "2.0.0")
+    s.run(f"wait {START}", LIST, "bot l say hello", "wait 3", f"{INSTALL} pu_both", "wait 3")
+    chat = s.text("chat.log")
+    s.check("pu_both 1.1.0 is available. Console command" in chat and "2.0.0" not in chat, "the chat offers only the regular version")
+    s.printed("pu_both 1.0.0: pu_both 1.1.0 is available")
+    s.printed("pu_both 1.0.0: pu_both 2.0.0 is available, a major version")
+    s.is_installed("pu_both", "1.1.0", "new")
+    s.is_installed("pu_all", "1.0.0", "old")
+
+    s.console = ""
+    s.run(f"wait {START}", f"{INSTALL} all", "wait 3", MAP, f"wait {START}", "bot l say hello", "wait 3")
+    s.logged("pu_all: 2.0.0 is a major version, it is installed only by its name and number")
+    s.printed("amx_plugin_updater install pu_all 2.0.0")
+    s.is_installed("pu_all", "1.1.0", "new")
+    s.is_installed("pu_both", "1.1.0", "new")
+    s.check("pu_all 2.0.0 is available, a major version" in s.text("chat.log"), "the major version is offered after the regular one")
+
+
+@scenario
+def installs_only_regular_versions_silently(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_both")
+    s.release("pu_both", "1.1.0")
+    s.release("pu_both", "2.0.0")
+    s.sample("pu_fix")
+    s.release("pu_fix", "2.0.0")
+    s.release("pu_fix", "1.1.0")  # a fix for those who stay with the old version
+    s.run(f"wait {START}", MAP, f"wait {START}", CHECK, "wait 3", "bot l say hello", "wait 3", MAP_BACK, f"wait {START}")
+    for name in ("pu_both", "pu_fix"):
+        s.started(name, "1.0.0 old", "1.1.0 new", "1.1.0 new")
+        s.logged(f"{name}: 1.0.0 is replaced with 1.1.0, requested by the automatic check")
+        s.check(f"{name} 2.0.0 is available, a major version" in s.text("chat.log"), f"an admin is told about {name} 2.0.0")
+
+
+@scenario
+def installs_a_major_version_by_its_number(s):
+    s.sample("pu_major")
+    s.release("pu_major", "2.0.0")
+    s.run(f"wait {START}", f"{INSTALL} pu_major", "wait 3", f"{INSTALL} pu_major 3.0.0", "wait 3", f"{INSTALL} pu_major v2", f"{INSTALL} all 2.0.0", MAP, f"wait {START}")
+    s.not_logged("downloading")
+    for text in ("pu_major 1.0.0: pu_major 2.0.0 is available, a major version", "/pu-major/releases", "Settings or requirements may have changed",
+                 "  amx_plugin_updater install pu_major 2.0.0", "amx_plugin_updater <check | list"):
+        s.printed(text)
+    s.logged("pu_major: 3.0.0 is not among the versions that can be installed now")
+
+    # The admin has read about 2.0.0, and in the meantime there is a newer one: it needs a new warning
+    s.release("pu_major", "2.1.0")
+    s.console = ""
+    s.run(f"wait {START}", f"{INSTALL} pu_major 2.0.0", "wait 3")
+    s.not_logged("downloading")
+    s.logged("pu_major: 2.0.0 is not among the versions that can be installed now")
+    s.printed("  amx_plugin_updater install pu_major 2.1.0")
+    s.run(f"wait {START}", f"{INSTALL} pu_major 2.1.0", "wait 3", LIST, MAP, f"wait {START}", "server amx_plugin_updater rollback pu_major", LIST, MAP_BACK, f"wait {START}")
+    s.logged("Looking for updates to install: pu_major 2.1.0, requested by the server console")
+    s.printed("pu_major 2.1.0 is downloaded and will be installed when the map changes")
+    s.logged("pu_major: 1.0.0 is replaced with 2.1.0, requested by the server console")
+    s.printed("pu_major: version 1.0.0 is restored and will work on the next map")
+    s.started("pu_major", "1.0.0 old", "1.0.0 old", "1.0.0 old", "1.0.0 old", "2.1.0 new", "1.0.0 old")
+
+
+@scenario
+def keeps_the_confirmed_major_version(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.release("pu_sample", "2.0.0")
+    s.run(f"wait {START}", f"{INSTALL} pu_sample 2.0.0", "wait 3", CHECK, "wait 3", f"{INSTALL} all", "wait 3", f"{INSTALL} pu_sample", "wait 3", MAP, f"wait {START}")
+    s.check(s.log().count("downloading 1.1.0") == 1, "the regular version is downloaded only before the confirmation")
+    s.started("pu_sample", "1.0.0 old", "2.0.0 new")
+
+
+@scenario
+def remembers_every_rejected_version(s):
+    s.expected_errors = ("pu_sample", "broken on purpose", "is setting itself as failed", "plugin_init", "forced exit")
+    s.config(pu_auto_install=1)
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0", s.args.tests / "sample_fails.amxx")
+    s.release("pu_sample", "2.0.0", s.args.tests / "sample_1.1.0.amxx")  # says that it is another version
+    s.run(f"wait {START}", MAP, f"wait {START}", f"{INSTALL} pu_sample 2.0.0", "wait 3", MAP_BACK, f"wait {START}", "bot l say hello", "wait 3",
+          CHECK, "wait 3", MAP, f"wait {START}")
+    s.logged("pu_sample: 1.1.0 is rejected: the new version did not start")
+    s.logged("pu_sample: 2.0.0 is rejected: the new version did not start")
+    s.check(s.log().count("downloading 1.1.0") == 1, "the rejected regular version is not installed again")
+    s.check("pu_sample 2.0.0 did not start" in s.text("chat.log"), "an admin is told that the major version did not start")
+    s.is_installed("pu_sample", "1.0.0", "old")
+
+
+@scenario
+def works_without_the_list_of_versions(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_regular")
+    s.release("pu_regular", "1.1.0", listed=False)
+    s.sample("pu_major")
+    s.release("pu_major", "2.0.0", listed=False)
+    s.run(f"wait {START}", LIST, MAP, f"wait {START}", f"{INSTALL} pu_major 2.0.0", "wait 3", MAP_BACK, f"wait {START}")
+    s.printed("  amx_plugin_updater install pu_major 2.0.0")
+    s.logged("pu_regular: 1.1.0 has started")
+    s.logged("pu_major: 2.0.0 has started")
+    s.is_installed("pu_regular", "1.1.0", "new")
+    s.is_installed("pu_major", "2.0.0", "new")
+
+
+@scenario
+def refuses_bad_lists_of_versions(s):
+    cases = {
+        "list_schema": ({"schema": 2}, "versions.json has an unknown format, update PluginUpdater first"),
+        "list_name": ({"plugin": "admin"}, "versions.json is not valid"),
+        "list_path": ({"versions": ["1.1.0/../../x"]}, "versions.json is not valid"),
+        "list_dev": ({"versions": ["1.1.0", "2.0.0+a1b2c3d"]}, "versions.json is not valid"),
+        "list_number": ({"versions": [2]}, "versions.json is not valid"),
+        "list_text": ({"versions": "1.1.0"}, "versions.json is not valid"),
+        "list_no_release": ({"versions": ["1.2.0"]}, "download failed: HTTP 404"),
+    }
+    s.config(pu_auto_install=1)
+    for name, (change, _) in cases.items():
+        s.sample(name)
+        s.release(name, "1.1.0")
+        path = s.web / name.replace("_", "-") / "releases/download/dev/versions.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **change}))
+    s.sample("list_other")  # the manifest is not from the release that is in the list
+    s.release("list_other", "1.1.0", change=lambda manifest, assets: manifest.update(version="1.0.5"))
+    cases["list_other"] = ({}, "manifest.json is not valid")
+    s.run(f"wait {START}", "wait 3", LIST, MAP, f"wait {START}")
+    for name, (_, text) in cases.items():
+        s.check(any(f"{name}: " in line and text in line for line in s.log().splitlines()), f"log has: {name}: {text}")
+        s.started(name, "1.0.0 old", "1.0.0 old")
+    s.not_logged("downloading")
+    s.printed("list_schema 1.0.0: update PluginUpdater first")
+
+
+@scenario
+def continues_after_an_older_updater(s):
+    """The state file and the config are from PluginUpdater 1.0.1."""
+    (s.data / "backup").mkdir(parents=True)
+    old = {"stage": "", "unknown_format": 0, "requested_by": "the automatic check", "automatic": "1", "files": 3}
+    for name in ("pu_known", "pu_by_hand", "pu_rollback"):
+        shutil.copy2(s.args.tests / "sample_1.0.0.amxx", s.data / f"backup/{name}.amxx")
+        (s.data / f"backup/{name}.txt").write_text("[en]\nSAMPLE_TEXT = old\n")
+    s.sample("pu_known")
+    s.release("pu_known", "1.1.0")
+    s.release("pu_known", "2.0.0")
+    s.sample("pu_by_hand", "2.0.0", "by hand")
+    s.sample("pu_rollback", "1.1.0", "new")
+    state = {"last_check": int(time.time()), "starting": 0, "plugins": {
+        "pu_known": {**old, "latest": "2.0.0", "blocked": "1.1.0"},
+        "pu_by_hand": {**old, "latest": "2.0.0", "target": "1.1.0", "previous": "1.0.0"},
+        "pu_rollback": {**old, "latest": "1.1.0", "target": "1.1.0", "previous": "1.0.0"}}}
+    (s.data / "state.json").write_text(json.dumps(state))
+    s.config(pu_check_interval=24, pu_auto_install=1, pu_exclude="", pu_access="l", pu_tag="PluginUpdater")
+    s.run(f"wait {START}", LIST, "server amx_plugin_updater rollback pu_by_hand", "server amx_plugin_updater rollback pu_rollback", CHECK, "wait 3", MAP, f"wait {START}")
+    s.printed("pu_known 1.0.0: pu_known 2.0.0 is available, a major version")
+    s.printed("pu_by_hand: there is no previous version to restore")
+    s.is_installed("pu_by_hand", "2.0.0", "by hand")
+    s.is_installed("pu_rollback", "1.0.0", "old")
+    s.not_logged("downloading")  # 1.1.0 was rolled back before, 2.0.0 is not confirmed
+    s.logged("pu_known: 1.1.0 is available")
+    s.run(f"wait {START}", "bot l say hello", "wait 3")
+    chat = s.text("chat.log")
+    s.check("pu_known 2.0.0 is available, a major version" in chat and "pu_known 1.1.0" not in chat, "an admin who has rolled back 1.1.0 is told about 2.0.0")
+
+
+@scenario
+def does_not_roll_back_files_installed_by_hand(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_hand")
+    s.release("pu_hand", "1.1.0")
+    s.run(f"wait {START}", MAP, f"wait {START}")
+    s.is_installed("pu_hand", "1.1.0", "new")
+    s.sample("pu_hand", "2.0.0", "by hand")
+    s.run(f"wait {START}", "server amx_plugin_updater rollback pu_hand", MAP, f"wait {START}")
+    s.printed("pu_hand: there is no previous version to restore")
+    s.is_installed("pu_hand", "2.0.0", "by hand")
 
 
 @scenario
 def refuses_bad_releases(s):
+    check_bad_releases(s, listed=True)
+
+
+@scenario
+def refuses_bad_releases_without_the_list(s):
+    check_bad_releases(s, listed=False)
+
+
+def check_bad_releases(s, listed):
     def files(index, **values):
         return lambda manifest, assets: manifest["files"][index].update(values)
 
@@ -322,7 +519,7 @@ def refuses_bad_releases(s):
     before = {}
     for name, (change, _) in cases.items():
         s.sample(name)
-        s.release(name, "1.1.0", change=change)
+        s.release(name, "1.1.0", change=change, listed=listed)
     everything = lambda: {str(p): p.read_bytes() for d in ("plugins", "configs", "data/lang") for p in (s.amxx / d).rglob("*") if p.is_file() and p.name not in ("plugins.ini", "slot32.ini", "cmdaccess.ini")}
     before = everything()
     s.run(f"wait {START}", "wait 3", LIST, MAP, f"wait {START}")
@@ -402,7 +599,7 @@ def checks_access(s):
           "server echo ACCESS CHECKED", "server amx_plugin_updater", "server amx_plugin_updater install", "server amx_plugin_updater list",
           "server pu_access l", f"bot l {install}", CHECK, "wait 3", MAP, f"wait {START}")
     s.printed("pu_sample 1.0.0: no information about releases")
-    s.printed("amx_plugin_updater <check | list | install <name or all> | rollback <name>>")
+    s.printed("amx_plugin_updater <check | list | install <name or all> [version] | rollback <name>>")
     s.check(s.log().count("is available") <= 2 and s.log().count("is downloaded") == 1, "only the admin with the flag starts the installation")
     s.logged("Bot<")
     s.logged("<BOT>")
@@ -459,12 +656,14 @@ def keeps_a_newer_version(s):
 def continues_an_interrupted_download(s):
     s.sample("pu_sample")
     s.release("pu_sample", "1.1.0")
+    s.release("pu_sample", "2.0.0")
     s.config(pu_check_interval=0)
     (s.game / "test_url.txt").write_text(f"{s.http}/slow/{s.name}")
-    s.run(f"wait {START}", "server amx_plugin_updater install pu_sample", MAP, "wait 8", MAP_BACK, f"wait {START}")
+    s.run(f"wait {START}", f"{INSTALL} pu_sample", MAP, "wait 10", f"{INSTALL} pu_sample 2.0.0", MAP_BACK, "wait 10", MAP, f"wait {START}")
     s.logged("it will be repeated on the next one: pu_sample")
+    s.started("pu_sample", "1.0.0 old", "1.0.0 old", "1.1.0 new", "2.0.0 new")
     s.logged("pu_sample: 1.0.0 is replaced with 1.1.0, requested by the server console")
-    s.started("pu_sample", "1.0.0 old", "1.0.0 old", "1.1.0 new")
+    s.logged("pu_sample: 1.1.0 is replaced with 2.0.0, requested by the server console")
     s.check("interrupted" not in s.state(), "it is repeated only once")
 
 
@@ -542,10 +741,25 @@ def tells_only_admins_on_a_full_server(s):
 
 @scenario
 def settings_together(s):
+    check_settings(s, "decisions")
+
+
+@scenario
+def settings_for_the_updater_itself(s):
+    check_settings(s, "itself")
+
+
+@scenario
+def settings_in_messages(s):
+    check_settings(s, "messages")
+
+
+def check_settings(s, part):
     """The combinations are in plugin_updater_settings.sma, which replaces the updater and stops the server itself."""
+    (s.game / "settings_part.txt").write_text(part)
     s.install("plugin_updater", s.args.tests / "plugin_updater_settings.amxx")
     s.sample("pu_sample")
-    s.run("wait 90")
+    s.run("wait 300", limit=300)
     lines = s.text("settings.txt").splitlines()
     for line in lines:
         s.check(not line.startswith("FAIL"), line)

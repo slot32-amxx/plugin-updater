@@ -1,6 +1,7 @@
 [en]
 PU_AVAILABLE = %s %s is available. Console command: amx_plugin_updater
-PU_MAJOR = %s %s is available, but it has to be installed by hand
+PU_MAJOR = %s %s is available, a major version. Console command: amx_plugin_updater
+PU_CONFIRM = Settings or requirements may have changed. To install it:
 PU_DOWNLOADED = %s %s is downloaded and will be installed when the map changes
 PU_UPDATED = %s is updated to %s
 PU_NOT_STARTED = %s %s did not start, the previous version is restored
@@ -18,7 +19,8 @@ PU_NO_BACKUP = %s: there is no previous version to restore
 
 [de]
 PU_AVAILABLE = %s %s ist verfügbar. Konsolenbefehl: amx_plugin_updater
-PU_MAJOR = %s %s ist verfügbar, muss aber von Hand installiert werden
+PU_MAJOR = %s %s ist verfügbar, eine Hauptversion. Konsolenbefehl: amx_plugin_updater
+PU_CONFIRM = Einstellungen oder Anforderungen können anders sein. Installieren:
 PU_DOWNLOADED = %s %s ist heruntergeladen und wird beim Kartenwechsel installiert
 PU_UPDATED = %s wurde auf %s aktualisiert
 PU_NOT_STARTED = %s %s ist nicht gestartet, die vorherige Version wurde wiederhergestellt
@@ -36,7 +38,8 @@ PU_NO_BACKUP = %s: Es gibt keine vorherige Version zum Wiederherstellen
 
 [sr]
 PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
-PU_MAJOR = %s %s je dostupan, ali mora da se instalira ručno
+PU_MAJOR = %s %s je dostupan, glavna verzija. Komanda u konzoli: amx_plugin_updater
+PU_CONFIRM = Podešavanja ili zahtevi su možda promenjeni. Instalacija:
 PU_DOWNLOADED = %s %s je preuzet i biće instaliran pri promeni mape
 PU_UPDATED = %s je ažuriran na %s
 PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
@@ -54,7 +57,8 @@ PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
 
 [tr]
 PU_AVAILABLE = %s %s mevcut. Konsol komutu: amx_plugin_updater
-PU_MAJOR = %s %s mevcut, ancak elle kurulması gerekiyor
+PU_MAJOR = %s %s mevcut, ana sürüm. Konsol komutu: amx_plugin_updater
+PU_CONFIRM = Ayarlar veya gereksinimler değişmiş olabilir. Kurmak için:
 PU_DOWNLOADED = %s %s indirildi, harita değişince kurulacak
 PU_UPDATED = %s, %s sürümüne güncellendi
 PU_NOT_STARTED = %s %s başlamadı, önceki sürüm geri yüklendi
@@ -72,7 +76,8 @@ PU_NO_BACKUP = %s: geri yüklenecek önceki sürüm yok
 
 [fr]
 PU_AVAILABLE = %s %s est disponible. Commande console : amx_plugin_updater
-PU_MAJOR = %s %s est disponible, mais doit être installé à la main
+PU_MAJOR = %s %s est disponible, version majeure. Commande console : amx_plugin_updater
+PU_CONFIRM = Les réglages ou les prérequis ont pu changer. Pour l'installer :
 PU_DOWNLOADED = %s %s est téléchargé et sera installé au changement de carte
 PU_UPDATED = %s est mis à jour vers %s
 PU_NOT_STARTED = %s %s n'a pas démarré, la version précédente est rétablie
@@ -90,7 +95,8 @@ PU_NO_BACKUP = %s : aucune version précédente à rétablir
 
 [sv]
 PU_AVAILABLE = %s %s är tillgänglig. Konsolkommando: amx_plugin_updater
-PU_MAJOR = %s %s är tillgänglig men måste installeras för hand
+PU_MAJOR = %s %s är tillgänglig, en huvudversion. Konsolkommando: amx_plugin_updater
+PU_CONFIRM = Inställningar eller krav kan ha ändrats. Installera:
 PU_DOWNLOADED = %s %s är hämtad och installeras vid kartbytet
 PU_UPDATED = %s är uppdaterad till %s
 PU_NOT_STARTED = %s %s startade inte, den tidigare versionen är återställd
@@ -108,7 +114,8 @@ PU_NO_BACKUP = %s: det finns ingen tidigare version att återställa
 
 [da]
 PU_AVAILABLE = %s %s er tilgængelig. Konsolkommando: amx_plugin_updater
-PU_MAJOR = %s %s er tilgængelig, men skal installeres manuelt
+PU_MAJOR = %s %s er tilgængelig, en hovedversion. Konsolkommando: amx_plugin_updater
+PU_CONFIRM = Indstillinger eller krav kan være ændret. Installer:
 PU_DOWNLOADED = %s %s er hentet og installeres ved baneskift
 PU_UPDATED = %s er opdateret til %s
 PU_NOT_STARTED = %s %s startede ikke, den forrige version er gendannet
@@ -126,7 +133,8 @@ PU_NO_BACKUP = %s: der er ingen tidligere version at gendanne
 
 [pl]
 PU_AVAILABLE = %s %s jest dostępny. Polecenie konsoli: amx_plugin_updater
-PU_MAJOR = %s %s jest dostępny, ale trzeba go zainstalować ręcznie
+PU_MAJOR = %s %s jest dostępny, wersja główna. Polecenie konsoli: amx_plugin_updater
+PU_CONFIRM = Ustawienia lub wymagania mogły się zmienić. Instalacja:
 PU_DOWNLOADED = %s %s został pobrany i będzie zainstalowany przy zmianie mapy
 PU_UPDATED = %s zaktualizowano do %s
 PU_NOT_STARTED = %s %s nie uruchomił się, przywrócono poprzednią wersję
@@ -144,7 +152,8 @@ PU_NO_BACKUP = %s: nie ma poprzedniej wersji do przywrócenia
 
 [nl]
 PU_AVAILABLE = %s %s is beschikbaar. Consoleopdracht: amx_plugin_updater
-PU_MAJOR = %s %s is beschikbaar, maar moet handmatig worden geïnstalleerd
+PU_MAJOR = %s %s is beschikbaar, een hoofdversie. Consoleopdracht: amx_plugin_updater
+PU_CONFIRM = Instellingen of vereisten kunnen gewijzigd zijn. Installeren:
 PU_DOWNLOADED = %s %s is gedownload en wordt bij de mapwissel geïnstalleerd
 PU_UPDATED = %s is bijgewerkt naar %s
 PU_NOT_STARTED = %s %s is niet gestart, de vorige versie is teruggezet
@@ -162,7 +171,8 @@ PU_NO_BACKUP = %s: er is geen vorige versie om terug te zetten
 
 [es]
 PU_AVAILABLE = %s %s está disponible. Comando de consola: amx_plugin_updater
-PU_MAJOR = %s %s está disponible, pero hay que instalarlo a mano
+PU_MAJOR = %s %s está disponible, versión mayor. Comando de consola: amx_plugin_updater
+PU_CONFIRM = Los ajustes o requisitos pueden haber cambiado. Para instalar:
 PU_DOWNLOADED = %s %s está descargado y se instalará al cambiar de mapa
 PU_UPDATED = %s se ha actualizado a %s
 PU_NOT_STARTED = %s %s no se inició, se ha restaurado la versión anterior
@@ -180,7 +190,8 @@ PU_NO_BACKUP = %s: no hay una versión anterior para restaurar
 
 [bp]
 PU_AVAILABLE = %s %s está disponível. Comando do console: amx_plugin_updater
-PU_MAJOR = %s %s está disponível, mas precisa ser instalado manualmente
+PU_MAJOR = %s %s está disponível, versão principal. Comando do console: amx_plugin_updater
+PU_CONFIRM = As configurações ou os requisitos podem ter mudado. Para instalar:
 PU_DOWNLOADED = %s %s foi baixado e será instalado na troca de mapa
 PU_UPDATED = %s foi atualizado para %s
 PU_NOT_STARTED = %s %s não iniciou, a versão anterior foi restaurada
@@ -198,7 +209,8 @@ PU_NO_BACKUP = %s: não há versão anterior para restaurar
 
 [cz]
 PU_AVAILABLE = %s %s je k dispozici. Příkaz v konzoli: amx_plugin_updater
-PU_MAJOR = %s %s je k dispozici, ale musí se nainstalovat ručně
+PU_MAJOR = %s %s je k dispozici, hlavní verze. Příkaz v konzoli: amx_plugin_updater
+PU_CONFIRM = Nastavení nebo požadavky se mohly změnit. Instalace:
 PU_DOWNLOADED = %s %s je stažen a nainstaluje se při změně mapy
 PU_UPDATED = %s byl aktualizován na %s
 PU_NOT_STARTED = %s %s se nespustil, předchozí verze byla obnovena
@@ -216,7 +228,8 @@ PU_NO_BACKUP = %s: není žádná předchozí verze k obnovení
 
 [fi]
 PU_AVAILABLE = %s %s on saatavilla. Konsolikomento: amx_plugin_updater
-PU_MAJOR = %s %s on saatavilla, mutta se on asennettava käsin
+PU_MAJOR = %s %s on saatavilla, pääversio. Konsolikomento: amx_plugin_updater
+PU_CONFIRM = Asetukset tai vaatimukset ovat voineet muuttua. Asenna:
 PU_DOWNLOADED = %s %s on ladattu ja asennetaan kartan vaihtuessa
 PU_UPDATED = %s on päivitetty versioon %s
 PU_NOT_STARTED = %s %s ei käynnistynyt, edellinen versio on palautettu
@@ -234,7 +247,8 @@ PU_NO_BACKUP = %s: ei ole edellistä versiota palautettavaksi
 
 [bg]
 PU_AVAILABLE = %s %s е наличен. Команда в конзолата: amx_plugin_updater
-PU_MAJOR = %s %s е наличен, но трябва да се инсталира ръчно
+PU_MAJOR = Нова основна версия %s %s. Команда: amx_plugin_updater
+PU_CONFIRM = Настройки и изисквания може да са други. Команда:
 PU_DOWNLOADED = %s %s ще се инсталира при смяна на картата
 PU_UPDATED = %s е обновен до %s
 PU_NOT_STARTED = %s %s не стартира, предишната версия е върната
@@ -252,7 +266,8 @@ PU_NO_BACKUP = %s: няма предишна версия за връщане
 
 [ro]
 PU_AVAILABLE = %s %s este disponibil. Comandă în consolă: amx_plugin_updater
-PU_MAJOR = %s %s este disponibil, dar trebuie instalat manual
+PU_MAJOR = %s %s este disponibil, versiune majoră. Comandă în consolă: amx_plugin_updater
+PU_CONFIRM = Setările sau cerințele se pot schimba. Pentru instalare:
 PU_DOWNLOADED = %s %s este descărcat și va fi instalat la schimbarea hărții
 PU_UPDATED = %s a fost actualizat la %s
 PU_NOT_STARTED = %s %s nu a pornit, versiunea anterioară a fost restaurată
@@ -270,7 +285,8 @@ PU_NO_BACKUP = %s: nu există o versiune anterioară de restaurat
 
 [hu]
 PU_AVAILABLE = %s %s elérhető. Konzolparancs: amx_plugin_updater
-PU_MAJOR = %s %s elérhető, de kézzel kell telepíteni
+PU_MAJOR = %s %s elérhető, főverzió. Konzolparancs: amx_plugin_updater
+PU_CONFIRM = A beállítások vagy követelmények változhattak. Telepítés:
 PU_DOWNLOADED = %s %s letöltve, pályaváltáskor települ
 PU_UPDATED = %s frissítve erre: %s
 PU_NOT_STARTED = %s %s nem indult el, az előző verzió visszaállítva
@@ -288,7 +304,8 @@ PU_NO_BACKUP = %s: nincs visszaállítható előző verzió
 
 [lt]
 PU_AVAILABLE = %s %s jau galima įdiegti. Konsolės komanda: amx_plugin_updater
-PU_MAJOR = %s %s jau išleistas, bet jį reikia įdiegti rankiniu būdu
+PU_MAJOR = %s %s jau išleistas, pagrindinė versija. Konsolės komanda: amx_plugin_updater
+PU_CONFIRM = Nustatymai arba reikalavimai galėjo pasikeisti. Įdiegti:
 PU_DOWNLOADED = %s %s atsisiųstas ir bus įdiegtas keičiantis žemėlapiui
 PU_UPDATED = %s atnaujintas iki %s
 PU_NOT_STARTED = %s %s nepasileido, ankstesnė versija atkurta
@@ -306,7 +323,8 @@ PU_NO_BACKUP = %s: nėra ankstesnės versijos, kurią būtų galima atkurti
 
 [sk]
 PU_AVAILABLE = %s %s je k dispozícii. Príkaz v konzole: amx_plugin_updater
-PU_MAJOR = %s %s je k dispozícii, ale treba ho nainštalovať ručne
+PU_MAJOR = %s %s je k dispozícii, hlavná verzia. Príkaz v konzole: amx_plugin_updater
+PU_CONFIRM = Nastavenia alebo požiadavky sa mohli zmeniť. Inštalácia:
 PU_DOWNLOADED = %s %s je stiahnutý a nainštaluje sa pri zmene mapy
 PU_UPDATED = %s bol aktualizovaný na %s
 PU_NOT_STARTED = %s %s sa nespustil, predchádzajúca verzia bola obnovená
@@ -324,7 +342,8 @@ PU_NO_BACKUP = %s: nie je žiadna predchádzajúca verzia na obnovenie
 
 [mk]
 PU_AVAILABLE = %s %s е достапен. Команда во конзола: amx_plugin_updater
-PU_MAJOR = %s %s е достапен, но мора да се инсталира рачно
+PU_MAJOR = Нова главна верзија %s %s. Команда: amx_plugin_updater
+PU_CONFIRM = Поставките и барањата може да се сменети. Команда:
 PU_DOWNLOADED = %s %s ќе се инсталира при промена на мапата
 PU_UPDATED = %s е ажуриран на %s
 PU_NOT_STARTED = %s %s не работи, вратена е претходната верзија
@@ -342,7 +361,8 @@ PU_NO_BACKUP = %s: нема претходна верзија за враќањ�
 
 [hr]
 PU_AVAILABLE = %s %s je dostupan. Naredba u konzoli: amx_plugin_updater
-PU_MAJOR = %s %s je dostupan, ali ga treba instalirati ručno
+PU_MAJOR = %s %s je dostupan, glavna verzija. Naredba u konzoli: amx_plugin_updater
+PU_CONFIRM = Postavke ili zahtjevi su se možda promijenili. Instalacija:
 PU_DOWNLOADED = %s %s je preuzet i instalirat će se pri promjeni mape
 PU_UPDATED = %s je ažuriran na %s
 PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
@@ -360,7 +380,8 @@ PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
 
 [bs]
 PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
-PU_MAJOR = %s %s je dostupan, ali se mora instalirati ručno
+PU_MAJOR = %s %s je dostupan, glavna verzija. Komanda u konzoli: amx_plugin_updater
+PU_CONFIRM = Postavke ili zahtjevi su se možda promijenili. Instalacija:
 PU_DOWNLOADED = %s %s je preuzet i bit će instaliran pri promjeni mape
 PU_UPDATED = %s je ažuriran na %s
 PU_NOT_STARTED = %s %s se nije pokrenuo, vraćena je prethodna verzija
@@ -378,7 +399,8 @@ PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
 
 [ru]
 PU_AVAILABLE = Доступен %s %s. Команда в консоли: amx_plugin_updater
-PU_MAJOR = Доступен %s %s, но его нужно поставить вручную
+PU_MAJOR = Вышла крупная версия %s %s. Команда: amx_plugin_updater
+PU_CONFIRM = Настройки и требования могли измениться. Поставить:
 PU_DOWNLOADED = %s %s скачан и будет установлен при смене карты
 PU_UPDATED = Плагин %s обновлён до %s
 PU_NOT_STARTED = %s %s не запустился, прошлая версия возвращена
@@ -396,7 +418,8 @@ PU_NO_BACKUP = %s: нет прошлой версии, которую можно
 
 [cn]
 PU_AVAILABLE = %s %s 已发布。控制台命令：amx_plugin_updater
-PU_MAJOR = %s %s 已发布，但需要手动安装
+PU_MAJOR = %s %s 已发布，这是主要版本。控制台命令：amx_plugin_updater
+PU_CONFIRM = 设置或要求可能已更改。安装命令：
 PU_DOWNLOADED = %s %s 已下载，将在更换地图时安装
 PU_UPDATED = %s 已更新到 %s
 PU_NOT_STARTED = %s %s 未能启动，已恢复之前的版本
@@ -414,7 +437,8 @@ PU_NO_BACKUP = %s：没有可恢复的旧版本
 
 [al]
 PU_AVAILABLE = %s %s është i disponueshëm. Komanda në konsolë: amx_plugin_updater
-PU_MAJOR = %s %s është i disponueshëm, por duhet instaluar me dorë
+PU_MAJOR = %s %s është i disponueshëm, version kryesor. Komanda: amx_plugin_updater
+PU_CONFIRM = Cilësimet ose kërkesat mund të kenë ndryshuar. Për ta instaluar:
 PU_DOWNLOADED = %s %s u shkarkua dhe do të instalohet kur të ndryshojë harta
 PU_UPDATED = %s u përditësua në %s
 PU_NOT_STARTED = %s %s nuk u nis, versioni i mëparshëm u rikthye
@@ -432,7 +456,8 @@ PU_NO_BACKUP = %s: nuk ka version të mëparshëm për t'u rikthyer
 
 [pt]
 PU_AVAILABLE = %s %s está disponível. Comando da consola: amx_plugin_updater
-PU_MAJOR = %s %s está disponível, mas tem de ser instalado manualmente
+PU_MAJOR = %s %s está disponível, versão principal. Comando da consola: amx_plugin_updater
+PU_CONFIRM = As definições ou os requisitos podem ter mudado. Para instalar:
 PU_DOWNLOADED = %s %s foi transferido e será instalado na mudança de mapa
 PU_UPDATED = %s foi atualizado para %s
 PU_NOT_STARTED = %s %s não arrancou, a versão anterior foi reposta
