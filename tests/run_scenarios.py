@@ -247,12 +247,14 @@ def installs_and_rolls_back(s):
 
     # The rolled back version is still loaded, but the list and the next installation know what is in place
     s.console = ""
-    s.run(f"wait {START}", "server amx_plugin_updater rollback pu_sample", LIST, "server amx_plugin_updater install pu_sample", "wait 3", LIST, MAP, f"wait {START}", LIST)
+    s.run(f"wait {START}", "server amx_plugin_updater rollback pu_sample", LIST, "server amx_plugin_updater install pu_sample", "wait 3", LIST)
     s.printed("pu_sample 1.0.0: pu_sample: version 1.0.0 is restored and will work on the next map")
     s.printed("pu_sample 1.0.0: pu_sample 1.1.0 is downloaded and will be installed when the map changes")
-    s.check(s.console.rstrip().count("pu_sample 1.1.0: the latest version is installed") == 1, "the new version is shown only after it is installed")
+    s.check("pu_sample 1.1.0: " not in s.console, "the new version is not shown before it is installed")
     s.is_installed("pu_sample", "1.1.0", "new")
     s.check(s.state("pu_sample")["previous"] == "1.0.0", "the right version is kept for a rollback")
+    s.run(f"wait {START}", LIST)
+    s.printed("pu_sample 1.1.0: the latest version is installed")
 
 
 @scenario
