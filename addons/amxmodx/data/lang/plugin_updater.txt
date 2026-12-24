@@ -15,7 +15,6 @@ PU_BUSY = The plugin is busy, try again in a few seconds
 PU_FAILED = Not everything could be downloaded, see the AMX Mod X log
 PU_NOT_FOUND = %s: there is no such plugin
 PU_NO_BACKUP = %s: there is no previous version to restore
-PU_NO_ACCESS = You have no access to this command
 
 [de]
 PU_AVAILABLE = %s %s ist verfügbar. Konsolenbefehl: amx_plugin_updater
@@ -34,7 +33,6 @@ PU_BUSY = Das Plugin ist beschäftigt, versuchen Sie es in einigen Sekunden erne
 PU_FAILED = Nicht alles konnte heruntergeladen werden, siehe AMX Mod X-Log
 PU_NOT_FOUND = %s: Dieses Plugin gibt es nicht
 PU_NO_BACKUP = %s: Es gibt keine vorherige Version zum Wiederherstellen
-PU_NO_ACCESS = Sie haben keinen Zugriff auf diesen Befehl
 
 [sr]
 PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
@@ -53,7 +51,6 @@ PU_BUSY = Plugin je zauzet, pokušajte ponovo za nekoliko sekundi
 PU_FAILED = Nije sve preuzeto, pogledajte AMX Mod X log
 PU_NOT_FOUND = %s: takav plugin ne postoji
 PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
-PU_NO_ACCESS = Nemate pristup ovoj komandi
 
 [tr]
 PU_AVAILABLE = %s %s mevcut. Konsol komutu: amx_plugin_updater
@@ -72,7 +69,6 @@ PU_BUSY = Eklenti meşgul, birkaç saniye sonra tekrar deneyin
 PU_FAILED = Her şey indirilemedi, AMX Mod X günlüğüne bakın
 PU_NOT_FOUND = %s: böyle bir eklenti yok
 PU_NO_BACKUP = %s: geri yüklenecek önceki sürüm yok
-PU_NO_ACCESS = Bu komuta erişiminiz yok
 
 [fr]
 PU_AVAILABLE = %s %s est disponible. Commande console : amx_plugin_updater
@@ -91,7 +87,6 @@ PU_BUSY = Le plugin est occupé, réessayez dans quelques secondes
 PU_FAILED = Tout n'a pas pu être téléchargé, voir le journal d'AMX Mod X
 PU_NOT_FOUND = %s : ce plugin n'existe pas
 PU_NO_BACKUP = %s : aucune version précédente à rétablir
-PU_NO_ACCESS = Vous n'avez pas accès à cette commande
 
 [sv]
 PU_AVAILABLE = %s %s är tillgänglig. Konsolkommando: amx_plugin_updater
@@ -110,7 +105,6 @@ PU_BUSY = Insticksmodulen är upptagen, försök igen om några sekunder
 PU_FAILED = Allt kunde inte hämtas, se AMX Mod X-loggen
 PU_NOT_FOUND = %s: det finns ingen sådan insticksmodul
 PU_NO_BACKUP = %s: det finns ingen tidigare version att återställa
-PU_NO_ACCESS = Du har inte tillgång till det här kommandot
 
 [da]
 PU_AVAILABLE = %s %s er tilgængelig. Konsolkommando: amx_plugin_updater
@@ -129,7 +123,6 @@ PU_BUSY = Pluginet er optaget, prøv igen om et par sekunder
 PU_FAILED = Ikke alt kunne hentes, se AMX Mod X-loggen
 PU_NOT_FOUND = %s: der findes ikke et sådant plugin
 PU_NO_BACKUP = %s: der er ingen tidligere version at gendanne
-PU_NO_ACCESS = Du har ikke adgang til denne kommando
 
 [pl]
 PU_AVAILABLE = %s %s jest dostępny. Polecenie konsoli: amx_plugin_updater
@@ -148,7 +141,6 @@ PU_BUSY = Plugin jest zajęty, spróbuj ponownie za kilka sekund
 PU_FAILED = Nie wszystko udało się pobrać, zobacz log AMX Mod X
 PU_NOT_FOUND = %s: nie ma takiego pluginu
 PU_NO_BACKUP = %s: nie ma poprzedniej wersji do przywrócenia
-PU_NO_ACCESS = Nie masz dostępu do tego polecenia
 
 [nl]
 PU_AVAILABLE = %s %s is beschikbaar. Consoleopdracht: amx_plugin_updater
@@ -167,7 +159,6 @@ PU_BUSY = De plugin is bezig, probeer het over enkele seconden opnieuw
 PU_FAILED = Niet alles kon worden gedownload, zie het logboek van AMX Mod X
 PU_NOT_FOUND = %s: deze plugin bestaat niet
 PU_NO_BACKUP = %s: er is geen vorige versie om terug te zetten
-PU_NO_ACCESS = U hebt geen toegang tot deze opdracht
 
 [es]
 PU_AVAILABLE = %s %s está disponible. Comando de consola: amx_plugin_updater
@@ -186,7 +177,6 @@ PU_BUSY = El plugin está ocupado, inténtelo de nuevo en unos segundos
 PU_FAILED = No se pudo descargar todo, consulte el registro de AMX Mod X
 PU_NOT_FOUND = %s: no existe ese plugin
 PU_NO_BACKUP = %s: no hay una versión anterior para restaurar
-PU_NO_ACCESS = No tiene acceso a este comando
 
 [bp]
 PU_AVAILABLE = %s %s está disponível. Comando do console: amx_plugin_updater
@@ -205,7 +195,6 @@ PU_BUSY = O plugin está ocupado, tente novamente em alguns segundos
 PU_FAILED = Nem tudo pôde ser baixado, veja o log do AMX Mod X
 PU_NOT_FOUND = %s: esse plugin não existe
 PU_NO_BACKUP = %s: não há versão anterior para restaurar
-PU_NO_ACCESS = Você não tem acesso a este comando
 
 [cz]
 PU_AVAILABLE = %s %s je k dispozici. Příkaz v konzoli: amx_plugin_updater
@@ -224,7 +213,6 @@ PU_BUSY = Plugin je zaneprázdněn, zkuste to znovu za několik sekund
 PU_FAILED = Nepodařilo se stáhnout vše, viz log AMX Mod X
 PU_NOT_FOUND = %s: takový plugin neexistuje
 PU_NO_BACKUP = %s: není žádná předchozí verze k obnovení
-PU_NO_ACCESS = K tomuto příkazu nemáte přístup
 
 [fi]
 PU_AVAILABLE = %s %s on saatavilla. Konsolikomento: amx_plugin_updater
@@ -243,7 +231,6 @@ PU_BUSY = Lisäosa on varattu, yritä uudelleen muutaman sekunnin kuluttua
 PU_FAILED = Kaikkea ei voitu ladata, katso AMX Mod X -loki
 PU_NOT_FOUND = %s: tällaista lisäosaa ei ole
 PU_NO_BACKUP = %s: ei ole edellistä versiota palautettavaksi
-PU_NO_ACCESS = Sinulla ei ole oikeutta tähän komentoon
 
 [bg]
 PU_AVAILABLE = %s %s е наличен. Команда в конзолата: amx_plugin_updater
@@ -262,7 +249,6 @@ PU_BUSY = Плъгинът е зает, опитайте отново след �
 PU_FAILED = Не всичко беше изтеглено, вижте лога на AMX Mod X
 PU_NOT_FOUND = %s: няма такъв плъгин
 PU_NO_BACKUP = %s: няма предишна версия за връщане
-PU_NO_ACCESS = Нямате достъп до тази команда
 
 [ro]
 PU_AVAILABLE = %s %s este disponibil. Comandă în consolă: amx_plugin_updater
@@ -281,7 +267,6 @@ PU_BUSY = Pluginul este ocupat, încercați din nou peste câteva secunde
 PU_FAILED = Nu s-a putut descărca totul, vedeți logul AMX Mod X
 PU_NOT_FOUND = %s: nu există un astfel de plugin
 PU_NO_BACKUP = %s: nu există o versiune anterioară de restaurat
-PU_NO_ACCESS = Nu aveți acces la această comandă
 
 [hu]
 PU_AVAILABLE = %s %s elérhető. Konzolparancs: amx_plugin_updater
@@ -300,7 +285,6 @@ PU_BUSY = A plugin foglalt, próbálja újra néhány másodperc múlva
 PU_FAILED = Nem sikerült mindent letölteni, lásd az AMX Mod X naplóját
 PU_NOT_FOUND = %s: nincs ilyen plugin
 PU_NO_BACKUP = %s: nincs visszaállítható előző verzió
-PU_NO_ACCESS = Nincs hozzáférése ehhez a parancshoz
 
 [lt]
 PU_AVAILABLE = %s %s jau galima įdiegti. Konsolės komanda: amx_plugin_updater
@@ -319,7 +303,6 @@ PU_BUSY = Įskiepis užimtas, bandykite dar kartą po kelių sekundžių
 PU_FAILED = Ne viską pavyko atsisiųsti, žr. AMX Mod X žurnalą
 PU_NOT_FOUND = %s: tokio įskiepio nėra
 PU_NO_BACKUP = %s: nėra ankstesnės versijos, kurią būtų galima atkurti
-PU_NO_ACCESS = Neturite prieigos prie šios komandos
 
 [sk]
 PU_AVAILABLE = %s %s je k dispozícii. Príkaz v konzole: amx_plugin_updater
@@ -338,7 +321,6 @@ PU_BUSY = Plugin je zaneprázdnený, skúste to znova o niekoľko sekúnd
 PU_FAILED = Nepodarilo sa stiahnuť všetko, pozrite log AMX Mod X
 PU_NOT_FOUND = %s: taký plugin neexistuje
 PU_NO_BACKUP = %s: nie je žiadna predchádzajúca verzia na obnovenie
-PU_NO_ACCESS = K tomuto príkazu nemáte prístup
 
 [mk]
 PU_AVAILABLE = %s %s е достапен. Команда во конзола: amx_plugin_updater
@@ -357,7 +339,6 @@ PU_BUSY = Плагинот е зафатен, обидете се повторн
 PU_FAILED = Не се презеде сѐ, видете го логот на AMX Mod X
 PU_NOT_FOUND = %s: нема таков плагин
 PU_NO_BACKUP = %s: нема претходна верзија за враќање
-PU_NO_ACCESS = Немате пристап до оваа команда
 
 [hr]
 PU_AVAILABLE = %s %s je dostupan. Naredba u konzoli: amx_plugin_updater
@@ -376,7 +357,6 @@ PU_BUSY = Plugin je zauzet, pokušajte ponovno za nekoliko sekundi
 PU_FAILED = Nije sve preuzeto, pogledajte zapisnik AMX Mod X-a
 PU_NOT_FOUND = %s: takav plugin ne postoji
 PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
-PU_NO_ACCESS = Nemate pristup ovoj naredbi
 
 [bs]
 PU_AVAILABLE = %s %s je dostupan. Komanda u konzoli: amx_plugin_updater
@@ -395,7 +375,6 @@ PU_BUSY = Plugin je zauzet, pokušajte ponovo za nekoliko sekundi
 PU_FAILED = Nije sve preuzeto, pogledajte AMX Mod X log
 PU_NOT_FOUND = %s: takav plugin ne postoji
 PU_NO_BACKUP = %s: nema prethodne verzije za vraćanje
-PU_NO_ACCESS = Nemate pristup ovoj komandi
 
 [ru]
 PU_AVAILABLE = Доступен %s %s. Команда в консоли: amx_plugin_updater
@@ -414,7 +393,6 @@ PU_BUSY = Плагин занят, повторите через несколь�
 PU_FAILED = Скачать удалось не всё, подробности в логе AMX Mod X
 PU_NOT_FOUND = %s: такого плагина нет
 PU_NO_BACKUP = %s: нет прошлой версии, которую можно вернуть
-PU_NO_ACCESS = У вас нет доступа к этой команде
 
 [cn]
 PU_AVAILABLE = %s %s 已发布。控制台命令：amx_plugin_updater
@@ -433,7 +411,6 @@ PU_BUSY = 插件正忙，请几秒后重试
 PU_FAILED = 部分内容下载失败，请查看 AMX Mod X 日志
 PU_NOT_FOUND = %s：没有这个插件
 PU_NO_BACKUP = %s：没有可恢复的旧版本
-PU_NO_ACCESS = 您无权使用此命令
 
 [al]
 PU_AVAILABLE = %s %s është i disponueshëm. Komanda në konsolë: amx_plugin_updater
@@ -452,7 +429,6 @@ PU_BUSY = Plugini është i zënë, provoni përsëri pas disa sekondash
 PU_FAILED = Nuk u shkarkua gjithçka, shihni regjistrin e AMX Mod X
 PU_NOT_FOUND = %s: nuk ka plugin të tillë
 PU_NO_BACKUP = %s: nuk ka version të mëparshëm për t'u rikthyer
-PU_NO_ACCESS = Nuk keni qasje në këtë komandë
 
 [pt]
 PU_AVAILABLE = %s %s está disponível. Comando da consola: amx_plugin_updater
@@ -471,4 +447,3 @@ PU_BUSY = O plugin está ocupado, tente novamente dentro de alguns segundos
 PU_FAILED = Não foi possível transferir tudo, consulte o registo do AMX Mod X
 PU_NOT_FOUND = %s: esse plugin não existe
 PU_NO_BACKUP = %s: não há versão anterior para repor
-PU_NO_ACCESS = Não tem acesso a este comando

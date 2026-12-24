@@ -119,6 +119,7 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
+	register_dictionary("common.txt");
 	register_dictionary("plugin_updater.txt");
 	register_concmd("amx_plugin_updater", "CmdUpdater", -1, COMMAND_USAGE);
 
@@ -126,7 +127,7 @@ public plugin_init()
 	bind_pcvar_num(create_cvar("pu_check_interval", "24", _, "Hours between two checks for updates, 0 to check only by the command", true, 0.0, true, 8760.0), g_iCheckInterval);
 	bind_pcvar_num(create_cvar("pu_auto_install", "0", _, "Install updates without asking: 1 to install, 0 to only report them", true, 0.0, true, 1.0), g_bAutoInstall);
 	bind_pcvar_string(create_cvar("pu_exclude", "", _, "Plugins to leave alone, separated by spaces, for example resetscore"), g_szExclude, charsmax(g_szExclude));
-	bind_pcvar_string(create_cvar("pu_access", "l", _, "Flags of the admins who see the messages and may use the command, empty for the server console only"), g_szAccess, charsmax(g_szAccess));
+	bind_pcvar_string(create_cvar("pu_access", "l", _, "Flags of the admins who see the messages and may use the command, empty or 0 for the server console only"), g_szAccess, charsmax(g_szAccess));
 	AutoExecConfig(true, "plugin_updater");
 
 	g_tUpdated = TrieCreate();
@@ -190,7 +191,7 @@ public CmdUpdater(const id)
 
 	if (!HasAccess(id))
 	{
-		Reply(id, "PU_NO_ACCESS");
+		Reply(id, "NO_ACC_COM");
 		return PLUGIN_HANDLED;
 	}
 
@@ -231,7 +232,13 @@ public CmdUpdater(const id)
 
 bool:HasAccess(const id)
 {
-	return !id || (get_user_flags(id) & read_flags(g_szAccess));
+	if (!id)
+	{
+		return true;
+	}
+
+	// read_flags() would take "0" for a real flag
+	return g_szAccess[0] != '0' && (get_user_flags(id) & read_flags(g_szAccess));
 }
 
 bool:IsKnownPlugin(const id, const szName[])

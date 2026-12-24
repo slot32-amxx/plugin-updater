@@ -80,7 +80,7 @@ The plugin creates `addons/amxmodx/configs/plugins/plugin_updater.cfg` on the fi
 | `pu_check_interval` | `24` | Hours between two checks for updates, `0` to check only by the command |
 | `pu_auto_install` | `0` | Install updates without asking: `1` to install, `0` to only report them |
 | `pu_exclude` | empty | Plugins to leave alone, separated by spaces |
-| `pu_access` | `l` | Flags of the admins who see the messages and may use the command. Empty for the server console only |
+| `pu_access` | `l` | Flags of the admins who see the messages and may use the command. Empty or `0` for the server console only |
 | `pu_tag` | `PluginUpdater` | Tag before the messages, up to 31 bytes. The brackets are added by the plugin. Empty for no tag. Not used if all Slot32 plugins on the server have one tag, see below |
 
 An existing config is never overwritten. To get cvars added by a newer version, delete the file or add them by hand.
