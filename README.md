@@ -47,6 +47,8 @@ A server on Linux or Windows with:
 
 5. Restart the server.
 
+When updating, replace both `plugin_updater.amxx` and `data/lang/plugin_updater.txt`, and read the [changelog](CHANGELOG.md). PluginUpdater can also replace them itself: use the command `amx_plugin_updater install plugin_updater` and change the map.
+
 To try changes that are not released yet, take the [development build](https://github.com/slot32-amxx/plugin-updater/releases/tag/dev). It is for testing, not for a normal server.
 
 ## Commands
@@ -58,8 +60,8 @@ The command works in the console of the server and of the admins with a flag fro
 | `amx_plugin_updater check` | Check for updates now |
 | `amx_plugin_updater list` | Show the plugins, their versions and updates |
 | `amx_plugin_updater install <name or all>` | Download an update and install it when the map changes. Major versions are left out |
-| `amx_plugin_updater install <name> <version>` | The same for exactly this version. This is how a major version is confirmed |
-| `amx_plugin_updater rollback <name>` | Cancel a downloaded update or restore the previous version from the next map |
+| `amx_plugin_updater install <name> <version>` | The same for exactly this version. Only the newest regular or the newest major one can be named, not an older one. This is how a major version is confirmed |
+| `amx_plugin_updater rollback <name>` | Cancel a downloaded update or restore the previous version from the next map. Refused for the plugins in `pu_exclude` |
 
 The name is the name of the file without `.amxx`, for example `resetscore`.
 
@@ -105,8 +107,9 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 
 ### How the settings work together
 
-- `pu_exclude` wins over everything else: the plugin is not checked, downloaded or installed, not even by its name. This is also true if the update was downloaded before.
+- `pu_exclude` wins over everything else: the plugin is not checked, downloaded or installed, not even by its name. This is also true if the update was downloaded before. `rollback` is refused too: to restore the previous version, remove the plugin from the setting first.
 - An update that was requested by the `install` command is installed whatever `pu_auto_install` is. An update that was downloaded automatically is installed only if `pu_auto_install` is still `1` when the map changes, or if somebody has used the `install` command since then.
+- An update that was requested by the `install` command and waits for the end of the map is not replaced with a newer one by the automatic check or by `check`. The newer one follows with a later check, or replaces the first one if you use `install` again.
 - With `pu_auto_install 1` the `check` command downloads the updates too, like the automatic check.
 - With `pu_check_interval 0` nothing is checked, downloaded or installed until somebody uses the command, even with `pu_auto_install 1`.
 - If there was no connection, the next automatic check is in an hour. `install <name>` does not move the next automatic check.

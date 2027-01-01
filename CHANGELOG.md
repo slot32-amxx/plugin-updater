@@ -4,6 +4,10 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+### Upgrading
+
+- PluginUpdater installs its own updates only by the command `amx_plugin_updater install plugin_updater`, then change the map.
+
 ### Added
 
 - A major version, for example 2.0.0 after 1.2.0, can be installed by the command after a warning: `amx_plugin_updater install <name> <version>`. Without the number it is only reported, whatever `pu_auto_install` is.
@@ -18,6 +22,7 @@ Versions follow [semantic versioning](https://semver.org).
 - A regular update is no longer hidden by a major one. With 1.1.0 and 2.0.0 released, a server with 1.0.0 gets 1.1.0 first. The same is true for a fix of an old version that is released after a major one.
 - A plugin that was replaced by hand is left alone, even if the server has not loaded the new file yet. Before, an update at the end of the map, a `rollback` or a restart after an update could replace it with an older version and delete it.
 - A language file with your own changes is no longer deleted when the previous version is restored, it stays in the backup.
+- An update that was requested by the command and waits for the end of the map is no longer replaced by the automatic check with a newer one. Before, neither was installed if the download of the newer one failed.
 - After an interrupted installation `list` shows the restored version, not the one that works until the next map.
 
 ## 1.0.1 - 2026-12-24
