@@ -391,6 +391,28 @@ def keeps_the_confirmed_major_version(s):
 
 
 @scenario
+def keeps_the_requested_update(s):
+    """The automatic check finds a newer version, but it cannot be downloaded. What the admin has asked for is still installed."""
+    s.config(pu_check_interval=0)
+    downloaded = lambda: (s.data / "state.json").exists() and '"downloaded"' in s.text(s.data / "state.json")
+    for name in ("pu_sample", "pu_auto"):
+        s.sample(name)
+        s.release(name, "1.1.0")
+    s.run(f"wait {START}", f"{INSTALL} pu_sample", "wait 60", kill_when=downloaded)
+    for name in ("pu_sample", "pu_auto"):
+        s.release(name, "1.2.0", s.args.tests / "sample_2.0.0.amxx", change=lambda manifest, assets: assets.popitem())
+    s.config(pu_auto_install=1)
+    s.run(f"wait {START}", LIST, MAP, f"wait {START}")
+    s.logged("Looking for updates, requested by the automatic check")
+    s.logged("pu_sample: 1.2.0 is available, installed 1.0.0")
+    s.logged("pu_auto: downloading 1.2.0")
+    s.not_logged("pu_sample: downloading 1.2.0")
+    s.printed("pu_sample 1.1.0 is downloaded and will be installed when the map changes")
+    s.logged("pu_sample: 1.0.0 is replaced with 1.1.0, requested by the server console")
+    s.started_versions("pu_sample", "1.0.0", "1.0.0", "1.1.0")
+
+
+@scenario
 def remembers_every_rejected_version(s):
     s.expected_errors = ("pu_sample", "broken on purpose", "is setting itself as failed", "plugin_init", "forced exit")
     s.config(pu_auto_install=1)
@@ -478,6 +500,20 @@ def continues_after_an_older_updater(s):
     s.run(f"wait {START}", "bot l say hello", "wait 3")
     chat = s.text("chat.log")
     s.check("pu_known 2.0.0 is available, a major version" in chat and "pu_known 1.1.0" not in chat, "an admin who has rolled back 1.1.0 is told about 2.0.0")
+
+
+@scenario
+def does_not_roll_back_an_excluded_plugin(s):
+    s.config(pu_auto_install=1)
+    s.sample("pu_sample")
+    s.release("pu_sample", "1.1.0")
+    s.run(f"wait {START}", MAP, f"wait {START}")
+    s.config(pu_auto_install=1, pu_exclude="pu_sample")
+    s.run(f"wait {START}", "server amx_plugin_updater rollback pu_sample", MAP, f"wait {START}", "server pu_exclude none",
+          "server amx_plugin_updater rollback pu_sample", MAP_BACK, f"wait {START}")
+    refused, allowed = s.console.find("\nexcluded in the pu_exclude setting"), s.console.find("pu_sample: version 1.0.0 is restored")
+    s.check(0 <= refused < allowed, "the rollback is refused only while the plugin is excluded")
+    s.started("pu_sample", "1.0.0 old", "1.1.0 new", "1.1.0 new", "1.1.0 new", "1.0.0 old")
 
 
 @scenario

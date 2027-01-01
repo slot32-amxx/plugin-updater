@@ -847,7 +847,7 @@ bool:ChooseVersion(const szName[], const aOffer[Offer], szVersion[VERSION_SIZE])
 
 bool:ShouldDownload(const szName[], const szCurrent[], const szVersion[])
 {
-	new szTarget[VERSION_SIZE];
+	new szTarget[VERSION_SIZE], szAutomatic[2];
 
 	if (!equal(g_szInstall, szName))
 	{
@@ -883,8 +883,21 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szVersion[])
 
 	if (!equal(szTarget, szVersion))
 	{
+		if (!IsUpdateReady(szName, szCurrent))
+		{
+			return true;
+		}
+
+		ReadState(szName, "automatic", szAutomatic, charsmax(szAutomatic));
+
+		// The download may fail or the map may change before its end. What an admin has asked for must not get lost with it
+		if (!g_szInstall[0] && !szAutomatic[0])
+		{
+			return false;
+		}
+
 		// A major version that somebody has confirmed is not replaced with a regular one, unless its number is named
-		return g_szConfirmed[0] || !IsMajorUpdate(szCurrent, szTarget) || !IsUpdateReady(szName, szCurrent);
+		return g_szConfirmed[0] || !IsMajorUpdate(szCurrent, szTarget);
 	}
 
 	// Already here. The command allows to install also what was downloaded automatically

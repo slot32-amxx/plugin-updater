@@ -584,8 +584,9 @@ TestDownload(iCase)
 
 	new bool:bAutomatic = iBefore == Before_Automatic;
 
-	// A confirmed major version waits for the end of the map, only a number replaces it
-	new bool:bKept = iHere == Release_Major && iStart < Start_Regular;
+	// A confirmed major version waits for the end of the map, only a number replaces it.
+	// A regular one that was requested by the command is replaced only by another command
+	new bool:bKept = (iHere == Release_Major && iStart < Start_Regular) || (iHere == Release_First && !bAutomatic && !bByCommand);
 	new bool:bDownloads = bAllowed && iWanted != iHere && !bKept;
 
 	if (bDownloads || (bAllowed && iWanted == iHere && bByCommand))
