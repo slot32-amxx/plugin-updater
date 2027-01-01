@@ -90,6 +90,18 @@ class Server:
     def sample(self, name, version="1.0.0", lang="old"):
         self.install(name, self.args.tests / f"sample_{version}.amxx", lang)
 
+    def prepare_upload(self, name, version=None, lang=None):
+        """Files for the command "upload" of the driver. Without a version only the language file is replaced."""
+        directory = self.game / "upload"
+        directory.mkdir(exist_ok=True)
+        if version:
+            shutil.copy2(self.args.tests / f"sample_{version}.amxx", directory / f"{name}.amxx")
+        if lang:
+            path = directory / f"{name}.txt"
+            path.write_text(f"[en]\nSAMPLE_TEXT = {lang}\n")
+            # AMX Mod X reads a language file again only if its time in seconds is another one
+            os.utime(path, (time.time() - 60,) * 2)
+
     def lang(self, name):
         return self.amxx / f"data/lang/{name}.txt"
 
@@ -189,6 +201,12 @@ class Server:
     def started(self, name, *versions):
         """Checks which versions ran, one for every map."""
         lines = [line.split(" ", 1)[1] for line in self.text("sample.log").splitlines() if line.split(" ")[0] == name]
+        self.check(lines == list(versions), f"{name} started as {list(versions)}, got {lines}")
+
+    def started_versions(self, name, *versions):
+        """The same without the texts. All samples have one language key, and AMX Mod X reads only changed files again,
+        so after a map change the text may be from another sample."""
+        lines = [line.split(" ")[1] for line in self.text("sample.log").splitlines() if line.split(" ")[0] == name]
         self.check(lines == list(versions), f"{name} started as {list(versions)}, got {lines}")
 
     def is_installed(self, name, version, lang):
@@ -476,6 +494,106 @@ def does_not_roll_back_files_installed_by_hand(s):
 
 
 @scenario
+def keeps_files_uploaded_before_the_end_of_the_map(s):
+    s.expected_errors = ("pu_gone",)
+    s.config(pu_auto_install=1)
+    for name in ("pu_hand", "pu_lang", "pu_gone", "pu_late"):
+        s.sample(name)
+        if name != "pu_late":
+            s.release(name, "1.1.0")
+    s.prepare_upload("pu_hand", "2.0.0", "by hand")
+    s.prepare_upload("pu_lang", lang="changed")
+    s.run(f"wait {START}", LIST, "upload pu_hand", "upload pu_lang", "delete pu_gone", "server echo UPLOADED", LIST, MAP, f"wait {START}", LIST)
+    s.started_versions("pu_hand", "1.0.0", "2.0.0")
+    s.is_installed("pu_hand", "2.0.0", "by hand")
+    s.logged("pu_hand: the plugin was replaced by hand, 1.1.0 is not installed")
+    # On Linux the output is there twice, from the console and from its file, so only the end of it is later for sure
+    before, after = s.console.rsplit("UPLOADED", 1)
+    s.check("pu_hand 1.1.0 is downloaded and will be installed" in before, "the update was going to be installed")
+    s.check("pu_hand 1.1.0 is downloaded and will be installed" not in after, "the list does not promise it after the upload")
+    s.check("pu_hand 2.0.0: the latest version is installed" in after, "the uploaded version works on the next map")
+    s.check(not (s.data / "backup/pu_hand.amxx").exists() and not (s.data / "download/pu_hand.amxx").exists(), "nothing is left of the update")
+    s.check(not (s.amxx / "plugins/pu_gone.amxx").exists(), "a deleted plugin does not come back")
+
+    # A changed language file does not stop an update, it goes to the backup
+    s.is_installed("pu_lang", "1.1.0", "new")
+    s.check("changed" in s.text(s.data / "backup/pu_lang.txt"), "the changed language file is in the backup")
+
+    # Nothing is known about the uploaded file until it starts, so there is nothing to download over it
+    s.release("pu_late", "1.1.0")
+    s.prepare_upload("pu_late", "1.0.0", "by hand")
+    with (s.game / "upload/pu_late.amxx").open("ab") as file:
+        file.write(b"\0")  # built by the owner from the same version
+    s.run(f"wait {START}", "upload pu_late", f"{INSTALL} pu_late", "wait 3", MAP, f"wait {START}", f"{INSTALL} pu_late", "wait 3", MAP_BACK, f"wait {START}")
+    s.logged("pu_late: the plugin was replaced by hand, 1.1.0 is not downloaded until the next map")
+    s.started_versions("pu_late", "1.0.0", "1.0.0", "1.0.0", "1.0.0", "1.1.0")
+
+
+@scenario
+def does_not_roll_back_files_uploaded_after_the_update(s):
+    s.config(pu_auto_install=1)
+    for name in ("pu_hand", "pu_lang", "pu_built"):
+        s.sample(name)
+        s.release(name, "1.1.0")
+    s.prepare_upload("pu_hand", "2.0.0", "by hand")
+    s.prepare_upload("pu_lang", lang="changed")
+    s.run(f"wait {START}", MAP, f"wait {START}", "upload pu_hand", "server amx_plugin_updater rollback pu_hand",
+          "upload pu_lang", "server amx_plugin_updater rollback pu_lang", MAP_BACK, f"wait {START}")
+    s.started_versions("pu_hand", "1.0.0", "1.1.0", "2.0.0")
+    s.is_installed("pu_hand", "2.0.0", "by hand")
+    s.logged("pu_hand: the plugin was replaced by hand, nothing is restored")
+    s.printed("pu_hand: there is no previous version to restore")
+
+    # A changed language file does not stop a rollback, but it is not deleted
+    s.is_installed("pu_lang", "1.0.0", "old")
+    s.check("changed" in s.text(s.data / "backup/pu_lang.txt"), "the changed language file is in the backup")
+
+    # The owner has built the same version. In the meantime another update was downloaded and cancelled
+    built = (s.args.tests / "sample_1.1.0.amxx").read_bytes() + b"\0"
+    (s.amxx / "plugins/pu_built.amxx").write_bytes(built)
+    s.release("pu_built", "1.2.0", s.args.tests / "sample_2.0.0.amxx")
+    s.run(f"wait {START}", f"{INSTALL} pu_built", "wait 3", "server amx_plugin_updater rollback pu_built", "server amx_plugin_updater rollback pu_built", MAP, f"wait {START}")
+    s.printed("pu_built: the update to 1.2.0 is cancelled")
+    s.printed("pu_built: there is no previous version to restore")
+    s.check((s.amxx / "plugins/pu_built.amxx").read_bytes() == built, "the file that the owner has built is in place")
+    s.started_versions("pu_built", "1.0.0", "1.1.0", "1.1.0", "1.1.0", "1.1.0")
+
+
+@scenario
+def keeps_files_replaced_while_the_server_was_off(s):
+    s.expected_errors = ("pu_gone", "pu_fails", "broken on purpose", "is setting itself as failed", "plugin_init", "forced exit")
+    s.config(pu_auto_install=1)
+    names = ("pu_hand", "pu_old_state", "pu_gone", "pu_fails", "pu_sample")
+    for name in names:
+        s.sample(name)
+        s.release(name, "1.1.0", s.args.tests / "sample_fails.amxx" if name == "pu_fails" else None)
+    s.run(f"wait {START}")
+    for name in names:
+        s.check(s.state(name)["stage"] == "installed", f"{name} is updated when the server stops")
+    s.sample("pu_hand", "2.0.0", "by hand")
+    s.sample("pu_old_state", "2.0.0", "by hand")
+    (s.amxx / "plugins/pu_gone.amxx").unlink()
+    s.lang("pu_fails").write_text("[en]\nSAMPLE_TEXT = changed\n")
+    # PluginUpdater 1.0.1 wrote less
+    state = s.state()
+    state["plugins"]["pu_old_state"] = {key: value for key, value in state["plugins"]["pu_old_state"].items() if "installed" not in key}
+    (s.data / "state.json").write_text(json.dumps(state))
+    s.run(f"wait {START}", LIST, "server amx_plugin_updater rollback pu_hand", MAP, f"wait {START}")
+    for name in ("pu_hand", "pu_old_state"):
+        s.started_versions(name, "1.0.0", "2.0.0", "2.0.0")
+        s.is_installed(name, "2.0.0", "by hand")
+        s.logged(f"{name}: the plugin was replaced by hand, the update to 1.1.0 is forgotten")
+        s.not_logged(f"{name}: 1.1.0 is rejected")
+        s.printed(f"{name} 2.0.0: the latest version is installed")
+    s.check(not (s.amxx / "plugins/pu_gone.amxx").exists(), "a deleted plugin does not come back")
+
+    # The new version is broken, whatever is in its language file
+    s.is_installed("pu_fails", "1.0.0", "old")
+    s.check("changed" in s.text(s.data / "backup/pu_fails.txt"), "the changed language file is in the backup")
+    s.logged("pu_sample: 1.1.0 has started, 1.0.0 is kept for a rollback")
+
+
+@scenario
 def refuses_bad_releases(s):
     check_bad_releases(s, listed=True)
 
@@ -571,6 +689,25 @@ def restores_after_a_crash(s):
 
 
 @scenario
+def keeps_files_replaced_after_a_crash(s):
+    s.config(pu_auto_install=1)
+    for name in ("pu_newer", "pu_back"):
+        s.sample(name)
+        s.release(name, "1.1.0")
+    s.run(f"wait {START}", MAP, "wait 60", kill_when=lambda: s.text("sample.log").count("1.1.0 new") == 2)
+    s.check(s.state()["starting"] == 1, "the server stopped while the map was starting")
+    s.sample("pu_newer", "2.0.0", "by hand")
+    s.sample("pu_back", "1.0.0", "by hand")
+    s.run(f"wait {START}", CHECK, "wait 3", MAP, f"wait {START}")
+    s.is_installed("pu_newer", "2.0.0", "by hand")
+    s.is_installed("pu_back", "1.0.0", "by hand")
+    s.started_versions("pu_newer", "1.0.0", "1.1.0", "2.0.0", "2.0.0")
+    s.started_versions("pu_back", "1.0.0", "1.1.0", "1.0.0", "1.0.0")
+    s.logged("pu_newer: the plugin was replaced by hand, nothing is restored")
+    s.check(s.log().count("pu_back: downloading 1.1.0") == 1, "the version that has crashed the server is not installed again")
+
+
+@scenario
 def recovers_an_interrupted_installation(s):
     s.sample("pu_sample", "1.1.0", "new")
     s.release("pu_sample", "1.1.0")
@@ -586,6 +723,48 @@ def recovers_an_interrupted_installation(s):
     s.logged("pu_sample: the installation was interrupted")
     s.started("pu_sample", "1.1.0 old", "1.0.0 old")
     s.is_installed("pu_sample", "1.0.0", "old")
+
+
+@scenario
+def recovers_every_step_of_an_installation(s):
+    """The server may die between any two files, and the owner may repair the plugin before the next start."""
+    s.expected_errors = ("pu_no_plugin",)
+    read = lambda version: (s.args.tests / f"sample_{version}.amxx").read_bytes()
+    text = lambda word: f"[en]\nSAMPLE_TEXT = {word}\n".encode()
+    # What is in place, in the backup and in the download: the plugin and its language file
+    cases = {
+        "pu_nothing": ("1.0.0", "old", None, None, "1.1.0", "new"),
+        "pu_no_plugin": (None, "old", "1.0.0", None, "1.1.0", "new"),
+        "pu_no_lang": ("1.1.0", None, "1.0.0", "old", None, "new"),
+        "pu_both": ("1.1.0", "new", "1.0.0", "old", None, None),
+        "pu_hand": ("2.0.0", "by hand", "1.0.0", "old", None, None),
+        "pu_hand_old": ("1.0.0", "new", "1.0.0", "old", None, None),
+        "pu_hand_lang": ("1.1.0", "by hand", "1.0.0", "old", None, None),
+    }
+    states = {}
+    for name, files in cases.items():
+        s.sample(name)
+        s.release(name, "1.1.0")
+        for directory, plugin, lang in zip((None, "backup", "download"), files[::2], files[1::2]):
+            paths = (s.data / f"{directory}/{name}.amxx", s.data / f"{directory}/{name}.txt") if directory else (s.amxx / f"plugins/{name}.amxx", s.lang(name))
+            paths[0].parent.mkdir(parents=True, exist_ok=True)
+            for path, data in zip(paths, (plugin and read(plugin), lang and text(lang))):
+                path.write_bytes(data) if data else path.unlink(missing_ok=True)
+        states[name] = {"stage": "installing", "target": "1.1.0", "installed": "1.1.0", "previous": "1.0.0", "latest": "1.1.0", "files": 3,
+                        "sha256_plugin": hashlib.sha256(read("1.1.0")).hexdigest(), "sha256_lang": hashlib.sha256(text("new")).hexdigest()}
+    (s.data / "state.json").write_text(json.dumps({"last_check": int(time.time()), "plugins": states}))
+    s.run(f"wait {START}", LIST, MAP, f"wait {START}")
+    for name in cases:
+        s.logged(f"{name}: the installation was interrupted")
+        if name == "pu_hand":
+            s.is_installed(name, "2.0.0", "by hand")
+        else:
+            s.is_installed(name, "1.0.0", "old")
+    s.logged("pu_hand: the plugin was replaced by hand, nothing is restored")
+    s.check("by hand" in s.text(s.data / "backup/pu_hand_lang.txt"), "the changed language file is in the backup")
+    # The new version is still loaded, but it is not what will work from the next map
+    s.printed("pu_both 1.0.0: pu_both: version 1.0.0 is restored and will work on the next map")
+    s.check("pu_both 1.1.0: the latest version is installed" not in s.console, "the list knows that the version is restored")
 
 
 @scenario

@@ -114,10 +114,11 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 
 ### What it changes on the server
 
-- Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, the old file stays in the backup.
+- Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, both by an update and by a rollback, the replaced file stays in the backup.
 - A version with a new first number is installed only by its name and number, see [Major versions](#major-versions).
 - A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
-- `rollback` restores the version that the last update has replaced. If you have replaced the files by hand since then, it does nothing.
+- `rollback` restores the version that the last update has replaced. If you have replaced the plugin by hand since then, it does nothing.
+- A `.amxx` file that you have replaced by hand is left alone: an update that was waiting for the end of the map is cancelled, and nothing is restored over your file. From the next map the plugin is updated as usual.
 - PluginUpdater installs its own updates only by the command. If its new version does not start, copy the old files back by hand.
 - Backups of the previous versions and the state are in `addons/amxmodx/data/plugin_updater`.
 

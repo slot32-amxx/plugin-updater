@@ -16,7 +16,9 @@ Versions follow [semantic versioning](https://semver.org).
 ### Fixed
 
 - A regular update is no longer hidden by a major one. With 1.1.0 and 2.0.0 released, a server with 1.0.0 gets 1.1.0 first. The same is true for a fix of an old version that is released after a major one.
-- `rollback` no longer replaces files that were installed by hand after the last update.
+- A plugin that was replaced by hand is left alone, even if the server has not loaded the new file yet. Before, an update at the end of the map, a `rollback` or a restart after an update could replace it with an older version and delete it.
+- A language file with your own changes is no longer deleted when the previous version is restored, it stays in the backup.
+- After an interrupted installation `list` shows the restored version, not the one that works until the next map.
 
 ## 1.0.1 - 2026-12-24
 
