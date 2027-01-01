@@ -9,9 +9,9 @@ These rules are the same for all plugins of the Slot32 line. In the examples `my
 | `addons/` | Everything that goes to the server, in the same layout as on the server |
 | `ci/` | Scripts that download the tools, build and package the plugin |
 | `tests/` | Translation check and the test plugin that runs on a real server |
-| `.github/workflows/` | `build.yml` runs on every pull request, `release.yml` on every version tag |
+| `.github/workflows/` | `build.yml` runs on every pull request, `release.yml` on every version tag, `dev.yml` after every merge, `versions.yml` after every release |
 
-Only `addons/` gets into the archives; everything else is marked `export-ignore` in `.gitattributes`. Mark new top-level files the same way.
+Only `addons/` gets into the archives; everything else is marked `export-ignore` in `.gitattributes`. That file is the same in all plugins: if you add a new file at the top, say so in the pull request.
 
 ## Code
 
@@ -45,20 +45,20 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 - Call `s32_init()` once in `plugin_init`, before `AutoExecConfig()`, without parameters if the plugin prints nothing to the chat. Print to the chat with `s32_print()`, check an `_access` cvar with `s32_has_access()`, build menus with `s32_menu_*()`. The rest of the file is internal.
 - All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
-- State the oldest suitable version with `#if S32_VERSION < 10000` and `#error`.
+- State the oldest suitable version with `#if S32_VERSION < …` and `#error`: the one that has the newest function you use, for example `10400` for `s32_init()` without parameters.
 - A function moves there only with two named users: one plugin that already has it and another one that is planned. No wrappers around what AMX Mod X or ReAPI already does, no new dependencies.
 - Never edit the downloaded copy, change it in its own repository.
 
 ## Practices
 
-- **Commands.** Console commands return `PLUGIN_HANDLED`, otherwise the game answers "Unknown command". Chat commands return `PLUGIN_CONTINUE`, or `PLUGIN_HANDLED_MAIN` to hide the message without taking it from other plugins.
-- **Per-player data.** Size arrays as `MAX_PLAYERS + 1` and clear the slot in `client_putinserver`: slots are reused.
+- **Commands.** Console commands return `PLUGIN_HANDLED`, otherwise the game answers "Unknown command". Chat commands return `PLUGIN_CONTINUE`: they stay visible in the chat, and there is no setting to hide them.
+- **Per-player data.** Size arrays as `MAX_PLAYERS + 1` and clear the slot, because slots are reused: in `client_connect` and `client_disconnected` for data that is loaded in `client_authorized`, which may come before `client_putinserver`, otherwise in `client_putinserver`.
 - **Messages.** Get ids with `get_user_msgid`, never hardcode them. Fill every field with the value the game itself would send.
 - **Text on the screen.** Only short events a player has to notice at once, answers to commands stay in the chat. Use the usual HUD with `CreateHudSyncObj` and `ShowSyncHudMsg`, not DHUD: a new text replaces the old one of the same plugin and takes one of the four channels. Cvars: `_hud`, `_hud_color`, `_hud_position`, `_hud_time`.
 - **Menus.** Build them with `s32_menu_start`, `s32_menu_item` and `s32_menu_show`: all menus look the same, the colors, brackets and numbers are added there and never written into language files. The title says what the menu controls, what to choose or asks a question. An item shows its current value: `Color: blue`, `Status: enabled`. A price, condition or property goes into round brackets with `s32_menu_note`, a command, counter or time left into square ones with `s32_menu_box`, anything else important is marked with `s32_menu_accent`. The menu stays open after a choice, `0` in a submenu goes back. Check the access again in the handler.
 - **Choices of players.** Keep them in nVault by SteamID, for 90 days after the last visit by default, with a `_keep_days` cvar. Never save under `STEAM_ID_LAN` and the like: many players share them.
 - **Flooding.** Anything a player can trigger that is sent to everyone needs a cooldown.
-- **Settings.** Use `create_cvar` with a description and limits, `bind_pcvar_*` to read it, and `AutoExecConfig` to create the config. Prefix cvars with a short plugin name. The description in `create_cvar` is the documentation: say what the values mean and how to turn the feature off.
+- **Settings.** Use `create_cvar` with a description and limits, `bind_pcvar_*` to read it, and `AutoExecConfig` to create the config. Prefix cvars with a short plugin name. The description in `create_cvar` is the documentation: say what the values mean and how to turn the feature off. Features for players are open to everyone by default: an `_access` cvar is empty.
 
 ## Translations
 
@@ -100,7 +100,7 @@ Add a check for every fixed bug and call every native and forward at least once.
 
 Server owners combine settings in every way. Settings that take part in one decision are tested in all combinations, with the values that matter: off, on, default, both limits, a wrong one, and with what a player may have chosen. The test works out the expected result from the README, not from the code, and names the combination that is wrong. A new cvar joins this test in the same pull request. A version or a system is supported only if all of this passes on it.
 
-Before a release `tests/MODES.md` lists the game modes and states: bomb, hostage and VIP maps, maps without a goal, both teams, spectators, dead players, round restarts, team and map changes, a full server. For each of them it says whether the feature has to work there, what happens, and whether bots or a person checked it.
+Before a release `tests/MODES.md` lists the game modes and states: bomb, hostage and VIP maps, maps without a goal, both teams, spectators, dead players, round restarts, team and map changes, a full server. For each of them it says whether the feature has to work there, what happens, and whether bots checked it or somebody in the game.
 
 Bots do not receive chat, sounds, menus, HUD or console messages. Check them with the game client on both versions of AMX Mod X before a release and in every pull request that changes them. Write down in the pull request what was checked, on which version, and what was not.
 
@@ -118,7 +118,7 @@ On Windows the last two steps and `fetch.sh` work in Git Bash with `PLATFORM=win
 
 Versions and checksums of the tools are in `ci/versions.sh`.
 
-The files in `ci/`, `.github/` and the scripts in `tests/` are the same in all plugins, do not change them here. What is special about this plugin goes into `ci/plugin.sh`.
+The files in `ci/`, `.github/`, the scripts in `tests/` and `.gitattributes` are the same in all plugins, do not change them here. What is special about this plugin goes into `ci/plugin.sh`.
 
 ## Branches and builds
 
@@ -136,7 +136,7 @@ The files in `ci/`, `.github/` and the scripts in `tests/` are the same in all p
 
 ## Releases
 
-1. Change `PLUGIN_VERSION`, rename `Unreleased` in `CHANGELOG.md` to the version with the date, and merge it into `main`. By [semantic versioning](https://semver.org): fixes raise the last number, new cvars, natives and forwards the middle one, removed or changed ones the first one.
+1. Change `PLUGIN_VERSION`, rename `Unreleased` in `CHANGELOG.md` to the version with the date, and merge it into `main`. By [semantic versioning](https://semver.org): fixes raise the last number, new cvars, natives, forwards and other default values the middle one, removed ones or a changed meaning the first one.
 2. Push a tag with the same version:
 
     ```bash
@@ -144,6 +144,6 @@ The files in `ci/`, `.github/` and the scripts in `tests/` are the same in all p
     git push origin v1.1.0
     ```
 
-Requirements or manual steps for server owners also raise the first number. A published release is never changed, mistakes are fixed in a new version. The release contains `manifest.json`, which the updater reads.
+Requirements or manual steps for server owners also raise the first number. A published release is never changed, mistakes are fixed in a new version. The release contains `manifest.json`, which the updater reads. It finds the versions in `versions.json` of the pre-release `dev`, updated after every release.
 
 The workflow checks that the tag matches `PLUGIN_VERSION`, runs all the tests and publishes a release with the archive, the compiled plugin and the notes from the changelog. Release builds use AMX Mod X 1.9, so they work on 1.10 as well.

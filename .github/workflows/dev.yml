@@ -46,7 +46,7 @@ jobs:
           archive=$(basename dist/*.zip)
           file=dist/${archive%%-*}-dev.zip
           mv "dist/$archive" "$file"
-          notes="Built from [the latest code](https://github.com/$GH_REPO/commit/$SHA). It is for testing: it may be broken, and new settings may still change. For a normal server take the [latest release](https://github.com/$GH_REPO/releases/latest)."
+          notes="Built from [the latest code](https://github.com/$GH_REPO/commit/$SHA). It is for testing: it may be broken, and new settings may still change. For a normal server take the [latest release](https://github.com/$GH_REPO/releases/latest). PluginUpdater reads \`versions.json\`, it lists the stable releases."
 
           gh api -X PATCH "repos/$GH_REPO/git/refs/tags/dev" -f sha="$SHA" -F force=true --silent ||
             gh api -X POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/dev -f sha="$SHA" --silent

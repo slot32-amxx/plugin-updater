@@ -1,0 +1,35 @@
+name: List of versions
+
+# Tells PluginUpdater the newest release for every first number of the version. It runs from main even if the release
+# was made from an older branch, so a fix of an old version gets into the list too
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versions
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # The files of a release never change. Only the pre-release "dev" may, and it exists since the first merge into main
+      - name: Publish
+        if: hashFiles('addons/amxmodx/scripting/*.sma') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 ci/list_versions.py versions.json
+          gh release upload dev versions.json --clobber
