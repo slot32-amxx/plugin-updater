@@ -19,4 +19,4 @@
 - [ ] One topic
 - [ ] `CHANGELOG.md` has an entry under Unreleased, if the behaviour changes
 - [ ] README matches the commands and cvars
-- [ ] No published cvar, language key, native or forward was renamed or removed
+- [ ] No published cvar, language key, native or forward was renamed or removed, or the owner agreed to a new major version and Upgrading says what to do
