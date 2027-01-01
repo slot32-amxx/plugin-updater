@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### Changed
 
 - `install all` says which major versions it leaves out, and `list` shows the command that installs them.
+- Clearer texts in German, Dutch, Swedish, Finnish, Polish, Lithuanian, Macedonian, Romanian, Hungarian and Chinese. Finnish uses the polite form, Polish addresses nobody directly.
 
 ### Fixed
 

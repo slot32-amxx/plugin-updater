@@ -16,7 +16,7 @@ If the private `standards` repository is next to this one (`../standards`), read
 - One pull request, one topic. List unrelated problems, do not fix them on the way.
 - Do not add anything to `slot32.inc` without two named users. If you think a function belongs there, say so in the pull request instead.
 - Comments only in English and only where the code needs an explanation.
-- Do not rename or change a published cvar, language key, native or forward. Add a new one.
+- Do not rename, change or remove a published cvar, language key, native or forward. Add a new one. Only a new major version may do it, if the owner has agreed.
 - Do not copy code, texts or API names from closed or paid plugins, or from code without a compatible license.
 - Every new message needs all languages that the file already has. Say in the pull request which ones are machine translated.
 
