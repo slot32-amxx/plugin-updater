@@ -632,35 +632,42 @@ TestMapEnd()
 	new iWrong, iTotal;
 	g_bListed = true;
 
-	for (new iCase; iCase < sizeof(WAITS) * 2 * sizeof(INSTALLED) * sizeof(EXCLUDES); iCase++)
+	for (new iCase; iCase < sizeof(WAITS) * 2 * sizeof(INSTALLED) * sizeof(EXCLUDES) * 2; iCase++)
 	{
 		new iRest = iCase;
-		new iBefore = WAITS[Next(iRest, sizeof(WAITS))], iAuto = Next(iRest, 2), iInstalled = Next(iRest, sizeof(INSTALLED)), iExclude = Next(iRest, sizeof(EXCLUDES));
+		new iBefore = WAITS[Next(iRest, sizeof(WAITS))], iAuto = Next(iRest, 2), iInstalled = Next(iRest, sizeof(INSTALLED)), iExclude = Next(iRest, sizeof(EXCLUDES)), iUploaded = Next(iRest, 2);
 
 		FillReleases("1.0.0");
 		Prepare(SAMPLE, iBefore);
 		new iTarget = iBefore == Before_Confirmed ? Release_Major : Release_First;
-		WriteLive("old");
+		WriteLive(iUploaded ? "loaded" : "old");
+		RememberPlugin(SAMPLE);
 		SetSettings(iAuto, EXCLUDES[iExclude]);
 
-		// Somebody has replaced the files by hand
+		// Somebody has replaced the files by hand: before the map, and in half of the cases once more after its start
+		if (iUploaded)
+		{
+			WriteLive("old");
+		}
+
 		copy(g_szSampleVersion, charsmax(g_szSampleVersion), INSTALLED[iInstalled]);
-		new bool:bExpected = (iAuto || iBefore != Before_Automatic) && iInstalled < (iTarget == Release_Major ? 2 : 1) && iExclude != 2;
+		new bool:bExpected = (iAuto || iBefore != Before_Automatic) && iInstalled < (iTarget == Release_Major ? 2 : 1) && iExclude != 2 && !iUploaded;
 		new bool:bPromised = IsPromised(SAMPLE, INSTALLED[iInstalled], g_szReleases[iTarget]);
 		InstallDownloaded();
 		new bool:bInstalled = IsLive("new"), bool:bKept = IsLive("old");
 		copy(g_szSampleVersion, charsmax(g_szSampleVersion), "1.0.0");
+		RememberPlugin(SAMPLE); // the next map loads whatever is in place
 		iTotal++;
 
 		if (bPromised != bExpected || bInstalled != bExpected || bKept == bExpected)
 		{
 			iWrong++;
-			Check(false, "end of the map: %s, pu_auto_install %d, pu_exclude ^"%s^", installed %s: promised %d, installed %d", BEFORE[iBefore],
-				iAuto, EXCLUDES[iExclude], INSTALLED[iInstalled], bPromised, bInstalled);
+			Check(false, "end of the map: %s, pu_auto_install %d, pu_exclude ^"%s^", installed %s%s: promised %d, installed %d", BEFORE[iBefore],
+				iAuto, EXCLUDES[iExclude], INSTALLED[iInstalled], iUploaded ? ", replaced during the map" : "", bPromised, bInstalled);
 		}
 	}
 
-	Check(!iWrong, "%d combinations at the end of the map: pu_auto_install, pu_exclude, who wanted the update and the installed version (%d wrong)", iTotal, iWrong);
+	Check(!iWrong, "%d combinations at the end of the map: pu_auto_install, pu_exclude, who wanted the update, the installed version and an upload (%d wrong)", iTotal, iWrong);
 }
 
 WriteLive(const szText[])

@@ -4,6 +4,8 @@
 //   bot <flags> <command>      run a command on behalf of a new bot with these admin flags
 //   player <state> <command>   the same for an admin who is a t, ct, spectator, dead or none (without a team)
 //   fill <count>               connect bots without access
+//   upload <plugin>            replace its files with the ones from the directory "upload", like an owner does it by FTP
+//   delete <plugin>            delete its file
 #include <amxmodx>
 #include <fakemeta>
 #include <reapi>
@@ -68,6 +70,15 @@ public RunNext()
 			CreateBot(fmt("Player %d", i), "z");
 		}
 	}
+	else if (equal(szAction, "upload"))
+	{
+		Upload(fmt("upload/%s.amxx", szRest), fmt("addons/amxmodx/plugins/%s.amxx", szRest));
+		Upload(fmt("upload/%s.txt", szRest), fmt("addons/amxmodx/data/lang/%s.txt", szRest));
+	}
+	else if (equal(szAction, "delete"))
+	{
+		delete_file(fmt("addons/amxmodx/plugins/%s.amxx", szRest));
+	}
 	else
 	{
 		server_print("> %s", szRest);
@@ -75,6 +86,15 @@ public RunNext()
 	}
 
 	set_task(flDelay, "RunNext");
+}
+
+Upload(const szFrom[], const szTo[])
+{
+	if (file_exists(szFrom))
+	{
+		delete_file(szTo);
+		log_amx("TEST upload of %s: %d", szTo, rename_file(szFrom, szTo, 1));
+	}
 }
 
 CreateBot(const szName[], const szFlags[])

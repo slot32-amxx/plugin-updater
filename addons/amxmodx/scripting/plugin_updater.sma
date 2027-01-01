@@ -99,6 +99,9 @@ new JSON:g_jState;
 new Trie:g_tUpdated;
 // Plugins whose previous version is back in place, but the other one is loaded until the map changes
 new Trie:g_tRestored;
+// SHA-256 of the plugins that the server has loaded or the updater has restored. If the file is another one now,
+// somebody has replaced it by hand, and its version is not known until the next map
+new Trie:g_tLoaded;
 new bool:g_bReady;
 
 // The check that is running now. The caller is a user id, 0 for the server console
@@ -122,6 +125,7 @@ public plugin_precache()
 
 	g_tUpdated = TrieCreate();
 	g_tRestored = TrieCreate();
+	g_tLoaded = TrieCreate();
 
 	GetStorePath("", szPath, charsmax(szPath));
 	mkdir(szPath);
@@ -131,6 +135,7 @@ public plugin_precache()
 	mkdir(szPath);
 
 	LoadState();
+	RememberPlugins();
 	RecoverUpdates();
 }
 
@@ -863,6 +868,12 @@ bool:ShouldDownload(const szName[], const szCurrent[], const szVersion[])
 		}
 	}
 
+	if (!IsAsLoaded(szName))
+	{
+		Report("%s: the plugin was replaced by hand, %s is not downloaded until the next map", szName, szVersion);
+		return false;
+	}
+
 	if (!IsStage(szName, STAGE_DOWNLOADED))
 	{
 		return true;
@@ -1004,19 +1015,35 @@ bool:IsDownloadGood(const szName[], const iFile)
 
 InstallDownloaded()
 {
-	new szName[NAME_SIZE], szCurrent[VERSION_SIZE];
+	new szName[NAME_SIZE], szCurrent[VERSION_SIZE], szTarget[VERSION_SIZE];
 
 	for (new i, iCount = get_pluginsnum(); i < iCount; i++)
 	{
-		if (GetOwnPlugin(i, szName, szCurrent) && IsUpdateReady(szName, szCurrent))
+		if (!GetOwnPlugin(i, szName, szCurrent) || !IsUpdateWanted(szName, szCurrent))
+		{
+			continue;
+		}
+
+		if (IsAsLoaded(szName))
 		{
 			Install(szName, szCurrent);
+			continue;
 		}
+
+		ReadState(szName, "target", szTarget, charsmax(szTarget));
+		DeleteStoredFiles(DIR_DOWNLOAD, szName);
+		WriteState(szName, "stage", STAGE_NONE);
+		log_amx("%s: the plugin was replaced by hand, %s is not installed", szName, szTarget);
 	}
 }
 
-// After the download the owner may have changed the settings or installed a newer version by hand
 bool:IsUpdateReady(const szName[], const szCurrent[])
+{
+	return IsUpdateWanted(szName, szCurrent) && IsAsLoaded(szName);
+}
+
+// After the download the owner may have changed the settings or installed a newer version by hand
+bool:IsUpdateWanted(const szName[], const szCurrent[])
 {
 	new szAutomatic[2], szTarget[VERSION_SIZE];
 
@@ -1033,7 +1060,7 @@ bool:IsUpdateReady(const szName[], const szCurrent[])
 
 Install(const szName[], const szCurrent[])
 {
-	new szTarget[VERSION_SIZE], szCaller[CALLER_SIZE];
+	new szTarget[VERSION_SIZE], szCaller[CALLER_SIZE], szHash[HASH_SIZE];
 	new iFiles = ReadStateNumber("files", szName);
 
 	for (new iFile; iFile < File_Count; iFile++)
@@ -1052,6 +1079,12 @@ Install(const szName[], const szCurrent[])
 	WriteState(szName, "stage", STAGE_INSTALLING);
 	WriteState(szName, "previous", szCurrent);
 	WriteState(szName, "installed", szTarget);
+
+	for (new iFile; iFile < File_Count; iFile++)
+	{
+		ReadState(szName, fmt("sha256_%s", FILE_KEYS[iFile]), szHash, charsmax(szHash));
+		WriteState(szName, fmt("installed_sha256_%s", FILE_KEYS[iFile]), szHash);
+	}
 
 	// Without this record nobody would restore the old files after a crash
 	if (!SaveState())
@@ -1075,10 +1108,10 @@ Install(const szName[], const szCurrent[])
 	SaveState();
 }
 
-// Puts back the files that the last update has replaced
-bool:Restore(const szName[])
+// Puts back the files that the last update has replaced. The caller has checked that the plugin is still from that update
+bool:Restore(const szName[], const szInstalled[])
 {
-	new szPath[PLATFORM_MAX_PATH], iFiles;
+	new szPath[PLATFORM_MAX_PATH], szBackup[PLATFORM_MAX_PATH], szHash[HASH_SIZE], szActual[HASH_SIZE], iFiles;
 
 	for (new iFile; iFile < File_Count; iFile++)
 	{
@@ -1094,6 +1127,22 @@ bool:Restore(const szName[])
 	{
 		log_amx("%s: cannot restore the previous version", szName);
 		return false;
+	}
+
+	RememberPlugin(szName);
+
+	// The owner may have changed the texts since the update
+	GetStoredFile(DIR_DOWNLOAD, szName, File_Lang, szPath, charsmax(szPath));
+	GetInstalledHash(szName, szInstalled, File_Lang, szHash);
+
+	if ((iFiles & (1 << File_Lang)) && GetFileHash(szPath, szActual) && !equali(szActual, szHash))
+	{
+		GetStoredFile(DIR_BACKUP, szName, File_Lang, szBackup, charsmax(szBackup));
+
+		if (rename_file(szPath, szBackup, 1))
+		{
+			log_amx("%s: the replaced language file is kept: %s", szName, szBackup);
+		}
 	}
 
 	DeleteStoredFiles(DIR_DOWNLOAD, szName);
@@ -1170,7 +1219,7 @@ bool:SwapFile(const szNew[], const szLive[], const szOld[])
 // Looks for updates that a crash has interrupted
 RecoverUpdates()
 {
-	new szName[NAME_SIZE], bool:bStarting;
+	new szName[NAME_SIZE], szTarget[VERSION_SIZE], bool:bStarting;
 	new bool:bCrashed = ReadStateNumber("starting") != 0;
 	new JSON:jPlugins = json_object_get_value(g_jState, "plugins");
 
@@ -1191,7 +1240,7 @@ RecoverUpdates()
 		if (IsStage(szName, STAGE_INSTALLING))
 		{
 			log_amx("%s: the installation was interrupted", szName);
-			Restore(szName);
+			RestorePrevious(szName);
 			WriteState(szName, "stage", STAGE_NONE);
 		}
 		else if (IsStage(szName, STAGE_INSTALLED))
@@ -1199,6 +1248,12 @@ RecoverUpdates()
 			if (bCrashed)
 			{
 				RejectUpdate(szName, "the server stopped while the map was starting");
+			}
+			else if (!IsLeftByUpdate(szName))
+			{
+				ReadState(szName, "target", szTarget, charsmax(szTarget));
+				WriteState(szName, "stage", STAGE_NONE);
+				log_amx("%s: the plugin was replaced by hand, the update to %s is forgotten", szName, szTarget);
 			}
 			else
 			{
@@ -1270,15 +1325,61 @@ RejectUpdate(const szName[], const szReason[])
 	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 	log_amx("%s: %s is rejected: %s", szName, szTarget, szReason);
 
-	if (Restore(szName))
-	{
-		TrieSetString(g_tRestored, szName, szPrevious);
-		log_amx("%s: %s is restored and will work from the next map", szName, szPrevious);
-	}
-
+	RestorePrevious(szName);
 	WriteState(szName, "stage", STAGE_NONE);
 	WriteState(szName, GetMark("blocked", szPrevious, szTarget), szTarget);
 	WriteState(szName, GetMark("failed", szPrevious, szTarget), szTarget);
+}
+
+// Used only until the update is confirmed, so "target" is the version that was being installed
+RestorePrevious(const szName[])
+{
+	new szTarget[VERSION_SIZE], szPrevious[VERSION_SIZE];
+
+	if (!IsLeftByUpdate(szName))
+	{
+		log_amx("%s: the plugin was replaced by hand, nothing is restored", szName);
+		return;
+	}
+
+	ReadState(szName, "target", szTarget, charsmax(szTarget));
+	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
+
+	if (Restore(szName, szTarget))
+	{
+		// The other version is already loaded
+		TrieSetString(g_tRestored, szName, szPrevious);
+		log_amx("%s: %s is restored and will work from the next map", szName, szPrevious);
+	}
+}
+
+// Whether the plugin in place comes from the update that is not confirmed yet, and not from the owner
+bool:IsLeftByUpdate(const szName[])
+{
+	new szPath[PLATFORM_MAX_PATH], szLive[HASH_SIZE], szHash[HASH_SIZE];
+
+	GetLiveFile(szName, File_Plugin, szPath, charsmax(szPath));
+	GetFileHash(szPath, szLive);
+	ReadState(szName, "sha256_plugin", szHash, charsmax(szHash));
+
+	if (!szHash[0] || equali(szLive, szHash))
+	{
+		return true;
+	}
+
+	if (!IsStage(szName, STAGE_INSTALLING))
+	{
+		return false;
+	}
+
+	// The server may have stopped between two files: the plugin is missing, or it is still the old one
+	if (!file_exists(szPath))
+	{
+		return true;
+	}
+
+	GetStoredFile(DIR_BACKUP, szName, File_Plugin, szPath, charsmax(szPath));
+	return !GetFileHash(szPath, szHash) || equali(szLive, szHash);
 }
 
 // A major version has marks of its own, otherwise a rejected regular one would be forgotten and installed again
@@ -1301,17 +1402,48 @@ bool:IsMarked(const szName[], const szMark[], const szVersion[])
 // The files may have been replaced by hand after the update, then the backup is not the previous version any more
 bool:IsBackupRight(const szName[], const szCurrent[])
 {
-	new szInstalled[VERSION_SIZE];
+	new szInstalled[VERSION_SIZE], szPath[PLATFORM_MAX_PATH], szLive[HASH_SIZE], szHash[HASH_SIZE];
 	ReadState(szName, "installed", szInstalled, charsmax(szInstalled));
 
 	if (szInstalled[0])
 	{
-		return bool:equal(szInstalled, szCurrent);
+		if (!equal(szInstalled, szCurrent))
+		{
+			return false;
+		}
+	}
+	else
+	{
+		// PluginUpdater 1.0 did not write it, and its target may also be a later update that was cancelled
+		ReadState(szName, "target", szInstalled, charsmax(szInstalled));
+
+		if (CompareVersions(szCurrent, szInstalled) > 0)
+		{
+			return false;
+		}
 	}
 
-	// PluginUpdater 1.0 did not write it, and its target may also be a later update that was cancelled
-	ReadState(szName, "target", szInstalled, charsmax(szInstalled));
-	return CompareVersions(szCurrent, szInstalled) <= 0;
+	GetLiveFile(szName, File_Plugin, szPath, charsmax(szPath));
+	GetFileHash(szPath, szLive);
+
+	// Without the hash from an older PluginUpdater it is only known whether the file has changed during this map
+	if (IsAsLoaded(szName) && (!GetInstalledHash(szName, szCurrent, File_Plugin, szHash) || equali(szLive, szHash)))
+	{
+		return true;
+	}
+
+	log_amx("%s: the plugin was replaced by hand, nothing is restored", szName);
+	return false;
+}
+
+// SHA-256 of a file from the last installed update. "target" may already be a later one
+bool:GetInstalledHash(const szName[], const szInstalled[], const iFile, szHash[HASH_SIZE])
+{
+	new szTarget[VERSION_SIZE];
+
+	ReadState(szName, "target", szTarget, charsmax(szTarget));
+	ReadState(szName, fmt(equal(szTarget, szInstalled) ? "sha256_%s" : "installed_sha256_%s", FILE_KEYS[iFile]), szHash, charsmax(szHash));
+	return szHash[0] != EOS;
 }
 
 RollBack(const id, const szName[])
@@ -1342,7 +1474,7 @@ RollBack(const id, const szName[])
 
 	ReadState(szName, "previous", szPrevious, charsmax(szPrevious));
 
-	if (!szPrevious[0] || !IsBackupRight(szName, szCurrent) || !Restore(szName))
+	if (!szPrevious[0] || !IsBackupRight(szName, szCurrent) || !Restore(szName, szCurrent))
 	{
 		Reply(id, "PU_NO_BACKUP", szName);
 		return;
@@ -1599,16 +1731,7 @@ bool:GetOwnPlugin(const iPlugin, szName[NAME_SIZE], szVersion[VERSION_SIZE])
 
 	get_plugin(iPlugin, szFile, charsmax(szFile), .version = szVersion, .len3 = charsmax(szVersion), .author = szAuthor, .len4 = charsmax(szAuthor));
 
-	new iLength = strlen(szFile) - strlen(".amxx");
-
-	if (!equal(szAuthor, PLUGIN_AUTHOR) || iLength <= 0 || iLength >= NAME_SIZE || !equal(szFile[iLength], ".amxx"))
-	{
-		return false;
-	}
-
-	copy(szName, iLength, szFile);
-
-	if (!IsPluginName(szName) || !ParseVersion(szVersion, iVersion))
+	if (!equal(szAuthor, PLUGIN_AUTHOR) || !GetFileName(szFile, szName) || !ParseVersion(szVersion, iVersion))
 	{
 		return false;
 	}
@@ -1623,6 +1746,20 @@ FindPlugin(const szName[], szVersion[VERSION_SIZE] = "")
 	new iPlugin = find_plugin_byfile(fmt("%s.amxx", szName), 0);
 
 	return (iPlugin != -1 && GetOwnPlugin(iPlugin, szFound, szVersion)) ? iPlugin : -1;
+}
+
+// Removes ".amxx" from the name of the file
+bool:GetFileName(const szFile[], szName[NAME_SIZE])
+{
+	new iLength = strlen(szFile) - strlen(".amxx");
+
+	if (iLength <= 0 || iLength >= NAME_SIZE || !equal(szFile[iLength], ".amxx"))
+	{
+		return false;
+	}
+
+	copy(szName, iLength, szFile);
+	return IsPluginName(szName);
 }
 
 // The name becomes a part of paths and addresses, so it is checked strictly
@@ -1753,6 +1890,56 @@ GetLiveFile(const szName[], const iFile, szPath[], const iSize)
 {
 	get_localinfo(iFile == File_Plugin ? "amxx_pluginsdir" : "amxx_datadir", szPath, iSize);
 	add(szPath, iSize, fmt("%s/%s.%s", iFile == File_Plugin ? "" : "/lang", szName, FILE_EXTENSIONS[iFile]));
+}
+
+// Returns false if the file is missing or somebody is still writing it, hash_file() would stop the plugin there
+bool:GetFileHash(const szPath[], szHash[HASH_SIZE])
+{
+	new iFile = fopen(szPath, "rb");
+	szHash[0] = EOS;
+
+	if (!iFile)
+	{
+		return false;
+	}
+
+	fclose(iFile);
+	hash_file(szPath, Hash_Sha256, szHash, charsmax(szHash));
+	return szHash[0] != EOS;
+}
+
+// The authors are not known yet, so this includes the plugins of other people
+RememberPlugins()
+{
+	new szName[NAME_SIZE], szFile[PLATFORM_MAX_PATH];
+
+	for (new i, iCount = get_pluginsnum(); i < iCount; i++)
+	{
+		get_plugin(i, szFile, charsmax(szFile));
+
+		if (GetFileName(szFile, szName))
+		{
+			RememberPlugin(szName);
+		}
+	}
+}
+
+RememberPlugin(const szName[])
+{
+	new szPath[PLATFORM_MAX_PATH], szHash[HASH_SIZE];
+
+	GetLiveFile(szName, File_Plugin, szPath, charsmax(szPath));
+	GetFileHash(szPath, szHash);
+	TrieSetString(g_tLoaded, szName, szHash);
+}
+
+bool:IsAsLoaded(const szName[])
+{
+	new szPath[PLATFORM_MAX_PATH], szLoaded[HASH_SIZE], szHash[HASH_SIZE];
+
+	GetLiveFile(szName, File_Plugin, szPath, charsmax(szPath));
+	TrieGetString(g_tLoaded, szName, szLoaded, charsmax(szLoaded));
+	return GetFileHash(szPath, szHash) && equal(szHash, szLoaded);
 }
 
 DeleteStoredFiles(const szDir[], const szName[])
