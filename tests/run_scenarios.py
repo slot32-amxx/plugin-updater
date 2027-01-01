@@ -507,7 +507,8 @@ def keeps_files_uploaded_before_the_end_of_the_map(s):
     s.started_versions("pu_hand", "1.0.0", "2.0.0")
     s.is_installed("pu_hand", "2.0.0", "by hand")
     s.logged("pu_hand: the plugin was replaced by hand, 1.1.0 is not installed")
-    before, after = s.console.split("UPLOADED", 1)
+    # On Linux the output is there twice, from the console and from its file, so only the end of it is later for sure
+    before, after = s.console.rsplit("UPLOADED", 1)
     s.check("pu_hand 1.1.0 is downloaded and will be installed" in before, "the update was going to be installed")
     s.check("pu_hand 1.1.0 is downloaded and will be installed" not in after, "the list does not promise it after the upload")
     s.check("pu_hand 2.0.0: the latest version is installed" in after, "the uploaded version works on the next map")
