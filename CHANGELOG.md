@@ -2,7 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.2.0 - 2027-01-02
+
+### Upgrading
+
+- PluginUpdater installs its own updates only by the command `amx_plugin_updater install plugin_updater`, then change the map.
 
 ### Added
 
