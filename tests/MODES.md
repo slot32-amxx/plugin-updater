@@ -9,6 +9,7 @@ Where the updater has to work and how it is checked. "Bots" means the scenarios 
 | Crash or a killed server while a map is loading | Yes | The previous version is restored | Bots |
 | Crash or a killed server between two files of an installation | Yes | The previous version is restored, whatever was replaced by then | Bots, every step |
 | Files replaced by the owner: during the map, after an update, while the server is off, after a crash | Yes | The plugin of the owner stays. A language file that is replaced goes to the backup | Bots |
+| Own texts of the server owner, `<name>_custom.txt` | Yes | No update, rollback or crash changes, copies or deletes them. A release that contains such a file is refused | Bots, in every scenario |
 | Admin who is a Terrorist, Counter-Terrorist, spectator, dead or without a team | Yes | The command works, the message has the color of the team | Bots, colors in the game |
 | New player in the slot of another one | Yes | A player does not get the message meant for the admin who has left, another admin gets it once | Bots |
 | Full server | Yes | An admin in the last slot gets the message and can use the command | Bots, 32 players |
