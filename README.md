@@ -117,7 +117,7 @@ An existing config is never overwritten. To get cvars added by a newer version, 
 
 ### What it changes on the server
 
-- Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, both by an update and by a rollback, the replaced file stays in the backup.
+- Only `plugins/<name>.amxx` and `data/lang/<name>.txt` of the plugin that is updated. Configs are never touched. Your own changes in a language file are replaced, both by an update and by a rollback, the replaced file stays in the backup. Keep your own texts in `<name>_custom.txt`, this file is never touched, see [Translations](#translations).
 - A version with a new first number is installed only by its name and number, see [Major versions](#major-versions).
 - A version that did not start or was rolled back is not installed again, unless you name it in the `install` command.
 - `rollback` restores the version that the last update has replaced. If you have replaced the plugin by hand since then, it does nothing.
@@ -138,6 +138,8 @@ For example, `chat_tag` sets one tag in the chat for all plugins, and `console_a
 ## Translations
 
 All messages are in `addons/amxmodx/data/lang/plugin_updater.txt`. Corrections and new languages are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
+
+To change a text or add a language only on your server, write it to the new file `plugin_updater_custom.txt` next to it. An update replaces `plugin_updater.txt`, but never your file. The format is [described on the website](https://slot32-amxx.github.io/settings/).
 
 ## Building
 

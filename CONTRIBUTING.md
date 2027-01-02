@@ -43,7 +43,7 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 `slot32.inc` is compiled into the plugin, servers do not need it. Its version is pinned in `ci/versions.sh`.
 
-- Call `s32_init()` once in `plugin_init`, before `AutoExecConfig()`, without parameters if the plugin prints nothing to the chat. Print to the chat with `s32_print()`, check an `_access` cvar with `s32_has_access()`, build menus with `s32_menu_*()`. The rest of the file is internal.
+- Call `s32_init()` once in `plugin_init`, before `AutoExecConfig()`, without parameters if the plugin prints nothing to the chat. Print to the chat with `s32_print()`, check an `_access` cvar with `s32_has_access()`, register the language file with `s32_register_dictionary()`, build menus with `s32_menu_*()`. The rest of the file is internal.
 - All plugins share one console message, server owners change it in `configs/slot32.ini`. Never print links anywhere else.
 - State the oldest suitable version with `#if S32_VERSION < …` and `#error`: the one that has the newest function you use, for example `10400` for `s32_init()` without parameters.
 - A function moves there only with two named users: one plugin that already has it and another one that is planned. No wrappers around what AMX Mod X or ReAPI already does, no new dependencies.
@@ -63,6 +63,7 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 ## Translations
 
 - Every message goes through the language file, printed with `%l`.
+- Register the file of the plugin with `s32_register_dictionary("myplugin.txt")`, not `register_dictionary`. It also reads `myplugin_custom.txt`, where server owners keep their own texts. That file belongs to them: no plugin creates or changes it, and it is never in the repository or in a release.
 - Chat messages look the same in all plugins: `^1[^4PluginName^1] ^3Message`. The brackets have the default chat color, the plugin name is green, the message has the color of the player's team.
 - Print with `s32_print`.
 - The plugin name in the tag is a cvar. The brackets and colors are added by the code, so language files contain only text.

@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- Texts and languages of your own in `data/lang/plugin_updater_custom.txt`. They are used instead of the official ones, and updates do not touch the file. See [Own texts and languages](https://slot32-amxx.github.io/settings/).
+
 ## 1.1.0 - 2027-01-02
 
 ### Upgrading
