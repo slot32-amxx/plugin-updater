@@ -59,6 +59,7 @@ class Server:
         self.amxx = self.game / "addons/amxmodx"
         self.data = self.amxx / "data/plugin_updater"
         self.errors, self.plugins, self.console, self.runs, self.last_run = [], [], "", 0, "the server was not started"
+        self.own = {}
         self.expected_errors = ()
         self.debug = True
 
@@ -86,6 +87,11 @@ class Server:
             self.lang(name).write_text(f"[en]\nSAMPLE_TEXT = {lang}\n")
         if name not in self.plugins:
             self.plugins.append(name)
+            # The dictionary of the server owner, no scenario may touch it
+            own = self.amxx / f"data/lang/{name}_custom.txt"
+            own.write_text(f"[en]\nSAMPLE_OWN = {name}\n")
+            os.utime(own, (1600000000, 1600000000))
+            self.own[own] = own.read_bytes()
 
     def sample(self, name, version="1.0.0", lang="old"):
         self.install(name, self.args.tests / f"sample_{version}.amxx", lang)
@@ -219,6 +225,9 @@ class Server:
         return state["plugins"].get(name, {}) if name else state
 
     def finish(self):
+        for own, data in self.own.items():
+            self.check(own.exists() and own.read_bytes() == data and own.stat().st_mtime == 1600000000, f"{own.name} is not touched")
+        self.check(set(self.path.rglob("*_custom.txt")) == set(self.own), "there are no copies of the dictionaries of the server owner")
         for path in (self.amxx / "logs").glob("error_*.log"):
             for line in path.read_text("utf-8", "replace").splitlines():
                 noise = "Start of error session" in line or "Info (map" in line
@@ -282,6 +291,27 @@ def installs_and_rolls_back(s):
     s.check(s.state("pu_sample")["previous"] == "1.0.0", "the right version is kept for a rollback")
     s.run(f"wait {START}", LIST)
     s.printed("pu_sample 1.1.0: the latest version is installed")
+
+
+@scenario
+def refuses_a_dictionary_of_the_server_owner(s):
+    def add(manifest, assets):
+        data = b"[en]\nSAMPLE_OWN = new\n"
+        assets["pu_added_custom.txt"] = data
+        manifest["files"].append({"path": "data/lang/pu_added_custom.txt", "asset": "pu_added_custom.txt", "size": len(data),
+                                  "sha256": hashlib.sha256(data).hexdigest()})
+
+    def replace(manifest, assets):
+        manifest["files"][1]["path"] = "data/lang/pu_replaced_custom.txt"
+
+    s.config(pu_auto_install=1)
+    for name, change in (("pu_added", add), ("pu_replaced", replace)):
+        s.sample(name)
+        s.release(name, "1.1.0", change=change)
+    s.run(f"wait {START}", MAP, f"wait {START}")
+    for name in ("pu_added", "pu_replaced"):
+        s.is_installed(name, "1.0.0", "old")
+        s.logged(f"{name}: manifest.json contains a file that is not allowed: data/lang/{name}_custom.txt")
 
 
 @scenario

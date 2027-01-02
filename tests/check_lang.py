@@ -78,10 +78,16 @@ def check(path):
 sources = "".join(f.read_text("utf-8") for f in (ROOT / "scripting").glob("*.sma"))
 registered = set(re.findall(r'register_dictionary\("([^"]+)"\)', sources)) - {"common.txt"}
 existing = {file.name for file in (ROOT / "data/lang").glob("*.txt")}
+# An update would replace the texts of the server owner
+if own := {name for name in existing if name.endswith("_custom.txt")}:
+    errors.append(f"{', '.join(sorted(own))}: this name belongs to the server owner, it must not be in the repository")
+    existing -= own
+# Without it a server owner could not have texts of their own
+errors += [f"{name}: register it with s32_register_dictionary" for name in sorted(existing & set(re.findall(r'\bregister_dictionary\("([^"]+)"\)', sources)))]
 errors += [f"{name}: the plugin uses it, but there is no such file in data/lang" for name in sorted(registered - existing)]
 errors += [f"{name}: the plugin does not use it" for name in sorted(existing - registered)]
 
-for file in sorted((ROOT / "data/lang").glob("*.txt")):
-    check(file)
+for name in sorted(existing):
+    check(ROOT / "data/lang" / name)
 print("\n".join(errors))
 sys.exit(bool(errors))
