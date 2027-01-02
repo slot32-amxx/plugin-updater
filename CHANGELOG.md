@@ -2,11 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.1.0 - 2027-01-02
 
 ### Upgrading
 
 - PluginUpdater installs its own updates only by the command `amx_plugin_updater install plugin_updater`, then change the map.
+- When updating by hand, replace both `plugin_updater.amxx` and `data/lang/plugin_updater.txt`: the old language file does not have the new text.
 
 ### Added
 
@@ -24,6 +25,8 @@ Versions follow [semantic versioning](https://semver.org).
 - A language file with your own changes is no longer deleted when the previous version is restored, it stays in the backup.
 - An update that was requested by the command and waits for the end of the map is no longer replaced by the automatic check with a newer one. Before, neither was installed if the download of the newer one failed.
 - After an interrupted installation `list` shows the restored version, not the one that works until the next map.
+- A long `pu_tag` is no longer cut in the middle of a letter.
+- A setting on the first line of `configs/slot32.ini` works when Notepad has saved the file as UTF-8 with BOM.
 
 ## 1.0.1 - 2026-12-24
 
