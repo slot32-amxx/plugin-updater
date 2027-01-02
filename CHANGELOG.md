@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### Upgrading
 
 - PluginUpdater installs its own updates only by the command `amx_plugin_updater install plugin_updater`, then change the map.
+- When updating by hand, replace both `plugin_updater.amxx` and `data/lang/plugin_updater.txt`: the old language file does not have the new text.
 
 ### Added
 
