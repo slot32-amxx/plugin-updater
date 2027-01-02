@@ -17,6 +17,16 @@ AMX Mod X plugin for Counter-Strike 1.6 that checks for new versions of the [Slo
 - Keeps the previous version and restores it if the new one does not start
 - Installs a major version only after an admin has confirmed it by its number
 
+## Screenshots
+
+The console of a server during a real update.
+
+![The command "check" finds new versions of three plugins](.github/images/check.png)
+
+![The command "install all" downloads them and checks the files](.github/images/install.png)
+
+![After a map change the new versions work, the old ones are kept for a rollback](.github/images/installed.png)
+
 ## Requirements
 
 A server on Linux or Windows with:
