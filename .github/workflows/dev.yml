@@ -1,6 +1,7 @@
 name: Development build
 
-# Every successful build of main replaces the files of one pre-release with the tag "dev".
+# Every successful build of main replaces the files of one pre-release with the tag "dev". If only texts have changed,
+# nothing was built and the files stay as they are. The tag stays too: ci/changes.sh compares main with it.
 # Pre-releases are never shown as the latest version, so nobody gets them by accident
 on:
   workflow_run:
@@ -24,7 +25,14 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: Look for the files of the build
+        id: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ github.event.workflow_run.id }}/artifacts?name=dist" --jq '"count=\(.total_count)"' >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v8
+        if: steps.dist.outputs.count != '0'
         with:
           name: dist
           path: dist
@@ -32,12 +40,14 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Publish
+        if: steps.dist.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # GitHub does not let a workflow put a tag on an older commit if the workflows have changed since then
+          # GitHub does not let a workflow put a tag on an older commit if the workflows have changed since then.
+          # The newer commit is built even if it changes only texts, because "dev" does not have this one yet
           if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$SHA" ]; then
             echo "main has a newer commit, its build comes next"
             exit 0

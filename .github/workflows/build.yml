@@ -15,10 +15,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Takes seconds and always runs. The rest is skipped if only texts like README.md have changed
+  texts:
+    name: Check texts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      # A pull request is compared with the parent of its merge commit
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Check translations
+        run: python3 tests/check_lang.py
+
+      # A tag cannot be deleted, so a missing text of the release has to be noticed before it
+      - name: Check the changelog
+        run: bash ci/check_changelog.sh
+
+      - name: Look at what has changed
+        id: changes
+        run: bash ci/changes.sh >> "$GITHUB_OUTPUT"
+
   # The files of a release are always built with the oldest supported version: they also work on newer ones.
   # The build with 1.10 only shows that the source compiles there without warnings
   build:
     name: Build with AMX Mod X ${{ matrix.amxx }}
+    needs: texts
+    if: needs.texts.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -29,13 +55,6 @@ jobs:
       AMXX: ${{ matrix.amxx }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Check translations
-        run: python3 tests/check_lang.py
-
-      # A tag cannot be deleted, so a missing text of the release has to be noticed before it
-      - name: Check the changelog
-        run: bash ci/check_changelog.sh
 
       - name: Install 32-bit libraries
         run: bash ci/install_libs.sh
@@ -120,3 +139,23 @@ jobs:
 
       - name: Test on a server
         run: bash tests/run_server.sh
+
+  # The only check that the protection of main requires. A skipped job with a matrix does not report the names of its
+  # parts, and a job skipped because of a failure counts as passed, so neither can be required itself
+  result:
+    name: All checks
+    needs: [texts, build, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          RESULTS: texts ${{ needs.texts.result }}, full ${{ needs.texts.outputs.full }}, build ${{ needs.build.result }}, test ${{ needs.test.result }}
+        run: |
+          echo "$RESULTS"
+          case "$RESULTS" in
+            "texts success, full true, build success, test success") echo "Everything passed" ;;
+            "texts success, full false, build skipped, test skipped") echo "Only texts have changed, there is nothing to build and test" ;;
+            *) echo "::error::Not everything passed"; exit 1 ;;
+          esac
