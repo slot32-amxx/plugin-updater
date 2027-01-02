@@ -9,7 +9,7 @@ These rules are the same for all plugins of the Slot32 line. In the examples `my
 | `addons/` | Everything that goes to the server, in the same layout as on the server |
 | `ci/` | Scripts that download the tools, build and package the plugin |
 | `tests/` | Translation check and the test plugin that runs on a real server |
-| `.github/workflows/` | `build.yml` runs on every pull request, `release.yml` on every version tag, `dev.yml` after every merge, `versions.yml` after every release |
+| `.github/workflows/` | `build.yml` runs on every pull request, `release.yml` on every version tag, `dev.yml` after every build of `main`, `versions.yml` after every release |
 
 Only `addons/` gets into the archives; everything else is marked `export-ignore` in `.gitattributes`. That file is the same in all plugins: if you add a new file at the top, say so in the pull request.
 
@@ -92,10 +92,12 @@ The documentation has mistakes too. If files or scores depend on the answer, che
 
 ## Tests
 
-Every pull request goes through the same steps as a release:
+Every pull request that changes more than texts goes through the same steps as a release:
 
 1. **Build.** The release files are built with AMX Mod X 1.9. There is only one set of files, it works on 1.9 and 1.10, on Linux and Windows. A build with 1.10 checks that the source compiles there too.
 2. **Test.** The release archive is installed on a real ReHLDS server and started with 1.9 and 1.10, on Linux and Windows. `tests/myplugin_test.sma` runs the commands on behalf of bots and checks the result.
+
+Translations and the changelog are checked every time. The build and the servers are skipped if a pull request changes only the documents at the top (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`), `tests/MODES.md`, `.github/images/` or the templates in `.github/`. Any other file, a language file too, means the full test. The list is in `ci/changes.sh`. A release is always tested in full. The pull request can be merged when `All checks` is green.
 
 Add a check for every fixed bug and call every native and forward at least once.
 
@@ -126,7 +128,7 @@ The files in `ci/`, `.github/`, the scripts in `tests/` and `.gitattributes` are
 - `main` is the current development and always works. Changes get there only through pull requests with all checks green. There is no `develop` branch.
 - Work in `feature/<what>` or `fix/<what>`. The branch is deleted when the pull request is merged.
 - **Stable:** a tag `vX.Y.Z` publishes a release. Only these versions are for normal servers.
-- **Development:** every merge into `main` replaces the files of the pre-release `dev`. Its version looks like `1.2.0+a1b2c3d`. It is for testing and is not on the website.
+- **Development:** every merge into `main` that changes more than texts replaces the files of the pre-release `dev`. Its version looks like `1.2.0+a1b2c3d`. It is for testing and is not on the website.
 - An urgent fix of an older version is made in `release/1.2.x`, started from the tag, when `main` already has changes that are too early to release. The same fix also goes to `main`.
 
 ## Changelog and pull requests
