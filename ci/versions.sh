@@ -2,9 +2,9 @@
 AMXX_DROP=https://www.amxmodx.org/amxxdrop
 case "${PLATFORM:=linux} ${AMXX:=1.9}" in
 	"linux 1.9") AMXX_PKG="$AMXX_DROP/1.9/amxmodx-1.9.0-git5303-base-linux.tar.gz 1ed6898ced2c1fcf225c288b94effc19917e987b284e42911587738ee3c93699" ;;
-	"linux 1.10") AMXX_PKG="$AMXX_DROP/1.10/amxmodx-1.10.0-git5491-base-linux.tar.gz 7f99cd07651eeaed15280ea99948b06798157ea96a4be3698919666f59a6c392" ;;
+	"linux 1.10") AMXX_PKG="$AMXX_DROP/1.10/amxmodx-1.10.0-git5493-base-linux.tar.gz 700e5aae60e082977cd56411410c2824f9e549d444eec13811702d1c67f769f8" ;;
 	"windows 1.9") AMXX_PKG="$AMXX_DROP/1.9/amxmodx-1.9.0-git5303-base-windows.zip dd5c0f64b3974ce60e9a35d5bec957e8e2db95ae6fa12e45f24563373f550364" ;;
-	"windows 1.10") AMXX_PKG="$AMXX_DROP/1.10/amxmodx-1.10.0-git5491-base-windows.zip 31187b0cfd06ef8b6a39a68fd3bfb0212d4806003d378e315ec41b3ebfe43947" ;;
+	"windows 1.10") AMXX_PKG="$AMXX_DROP/1.10/amxmodx-1.10.0-git5493-base-windows.zip d3b1dd3a5bc787fb8956eb6ae141122453fc8f7d9e8695b987737191d5604200" ;;
 	*) echo "Unknown platform or AMX Mod X version: $PLATFORM $AMXX" >&2; exit 1 ;;
 esac
 
